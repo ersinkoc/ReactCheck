@@ -16,7 +16,9 @@ npm run test:watch      # Watch mode for tests
 npm run test:coverage   # Coverage report (95%+ required)
 npm run lint            # ESLint static analysis
 npm run lint:fix        # Auto-fix lint issues
-npm run typecheck       # TypeScript strict mode check
+npm run typecheck       # TypeScript strict mode check (src + tests)
+npm run test:package    # Pack, install and smoke-test the archive (e2e scan if Chrome exists)
+npm run check           # lint + typecheck + test:coverage
 npm run demo            # Start demo app + scanner
 npm run demo:scan       # Scan demo with TUI
 npm run demo:scan:webui # Scan demo with WebUI
@@ -32,7 +34,8 @@ npm run demo:scan:webui # Scan demo with WebUI
 - **stats.ts**: Per-component performance statistics collector
 
 ### Browser Injection (`src/browser/`)
-- **inject.ts**: IIFE entry point for browser-side code
+- **injector.ts**: ReactCheckInjector + installReactCheck() (no side effects on import)
+- **inject.ts**: IIFE entry point (only built into dist/browser-inject.global.js; never import it from the library)
 - **scanner.ts**: BrowserScanner using React DevTools hook with fiber tree walking fallback
 - **overlay.ts**: Shadow DOM visual overlay with flash effects, render badges, severity coloring
 
@@ -64,18 +67,19 @@ npm run demo:scan:webui # Scan demo with WebUI
 
 - **Zero runtime dependencies** - All functionality implemented from scratch
 - **TypeScript strict mode** required
-- **95%+ test coverage** required (browser code excluded from metrics)
+- Coverage thresholds are enforced in vitest.config.ts (browser/server code excluded from metrics but tested)
+- Version lives in package.json and src/version.ts (a test keeps them equal)
 - **No `any` types** in production code
 
 ## Build Outputs
 
 - `dist/index.js` & `dist/index.cjs` - Main library (CJS/ESM)
 - `dist/cli.js` - CLI binary
-- `dist/browser-inject.js` - Browser IIFE injection script
+- `dist/browser-inject.global.js` - Browser IIFE injection script (loaded via src/server/inject-script.ts)
 
 ## Implementation Notes
 
-- Puppeteer auto-installs if missing, then restarts the process
+- Puppeteer auto-installs if missing only in an interactive terminal outside CI, then restarts the process
 - Primary render detection via React DevTools global hook, falls back to direct fiber tree walking
 - Renders are batched (size: 10, delay: 100ms) to reduce WebSocket message frequency
 - Configuration via `.reactcheckrc.json` files

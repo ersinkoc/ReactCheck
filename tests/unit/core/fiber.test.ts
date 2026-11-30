@@ -189,7 +189,7 @@ describe('Fiber Utilities', () => {
 
     it('should handle unknown tag with null type', () => {
       const fiber = createMockFiber({
-        tag: 999 as any, // unknown tag
+        tag: 999, // unknown tag
         type: null,
       });
       expect(getComponentName(fiber)).toBe('Unknown');
@@ -197,15 +197,15 @@ describe('Fiber Utilities', () => {
 
     it('should handle unknown tag with undefined type', () => {
       const fiber = createMockFiber({
-        tag: 999 as any, // unknown tag
-        type: undefined,
+        tag: 999, // unknown tag
+        type: undefined as unknown as null,
       });
       expect(getComponentName(fiber)).toBe('Unknown');
     });
 
     it('should handle unknown tag with string type', () => {
       const fiber = createMockFiber({
-        tag: 999 as any, // unknown tag
+        tag: 999, // unknown tag
         type: 'custom-element',
       });
       expect(getComponentName(fiber)).toBe('custom-element');
@@ -213,7 +213,7 @@ describe('Fiber Utilities', () => {
 
     it('should handle unknown tag with object type having displayName', () => {
       const fiber = createMockFiber({
-        tag: 999 as any, // unknown tag
+        tag: 999, // unknown tag
         type: { displayName: 'CustomDisplay' },
       });
       expect(getComponentName(fiber)).toBe('CustomDisplay');
@@ -221,7 +221,7 @@ describe('Fiber Utilities', () => {
 
     it('should handle unknown tag with object type having name', () => {
       const fiber = createMockFiber({
-        tag: 999 as any, // unknown tag
+        tag: 999, // unknown tag
         type: { name: 'CustomName' },
       });
       expect(getComponentName(fiber)).toBe('CustomName');
@@ -229,7 +229,7 @@ describe('Fiber Utilities', () => {
 
     it('should handle unknown tag with empty object type', () => {
       const fiber = createMockFiber({
-        tag: 999 as any, // unknown tag
+        tag: 999, // unknown tag
         type: {},
       });
       expect(getComponentName(fiber)).toBe('Unknown');
@@ -245,7 +245,7 @@ describe('Fiber Utilities', () => {
 
     it('should handle unknown tag with number type', () => {
       const fiber = createMockFiber({
-        tag: 999 as any, // unknown tag
+        tag: 999, // unknown tag
         type: 12345 as any, // number type - not string, function, or object
       });
       expect(getComponentName(fiber)).toBe('Unknown');
@@ -253,7 +253,7 @@ describe('Fiber Utilities', () => {
 
     it('should handle unknown tag with symbol type', () => {
       const fiber = createMockFiber({
-        tag: 999 as any, // unknown tag
+        tag: 999, // unknown tag
         type: Symbol('test') as any,
       });
       expect(getComponentName(fiber)).toBe('Unknown');
@@ -711,5 +711,31 @@ describe('Fiber Utilities', () => {
       });
       expect(findFiberByName(root, 'NotFound')).toBeNull();
     });
+  });
+});
+
+describe('didFiberRender', () => {
+  it('treats fibers without an alternate as mounted', async () => {
+    const { didFiberRender } = await import('../../../src/core/fiber.js');
+    expect(didFiberRender(createMockFiber({ alternate: null }))).toBe(true);
+  });
+
+  it('uses the PerformedWork flag (or React 16 effectTag) for components', async () => {
+    const { didFiberRender } = await import('../../../src/core/fiber.js');
+    const prev = createMockFiber();
+    expect(didFiberRender(createMockFiber({ alternate: prev, flags: 1 }))).toBe(true);
+    expect(didFiberRender(createMockFiber({ alternate: prev, flags: 4 }))).toBe(false);
+    const react16 = createMockFiber({ alternate: prev, effectTag: 1 });
+    delete react16.flags;
+    expect(didFiberRender(react16)).toBe(true);
+    expect(didFiberRender(createMockFiber({ alternate: prev }))).toBe(false);
+  });
+
+  it('compares props/state for other fiber types', async () => {
+    const { didFiberRender } = await import('../../../src/core/fiber.js');
+    const props = { a: 1 };
+    const prev = createMockFiber({ tag: FiberTag.HostComponent, memoizedProps: props });
+    expect(didFiberRender(createMockFiber({ tag: FiberTag.HostComponent, alternate: prev, memoizedProps: props }))).toBe(false);
+    expect(didFiberRender(createMockFiber({ tag: FiberTag.HostComponent, alternate: prev, memoizedProps: { a: 1 } }))).toBe(true);
   });
 });

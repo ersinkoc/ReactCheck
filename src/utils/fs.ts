@@ -210,27 +210,19 @@ export function getDirName(path: string): string {
  */
 export async function findUp(filename: string, startDir: string = process.cwd()): Promise<string | null> {
   let currentDir = resolve(startDir);
-  const root = dirname(currentDir);
 
-  while (currentDir !== root) {
+  // Walk up until the filesystem root (where dirname(dir) === dir)
+  for (;;) {
     const filePath = join(currentDir, filename);
     if (await exists(filePath)) {
       return filePath;
     }
     const parentDir = dirname(currentDir);
     if (parentDir === currentDir) {
-      break;
+      return null;
     }
     currentDir = parentDir;
   }
-
-  // Check root
-  const rootFilePath = join(currentDir, filename);
-  if (await exists(rootFilePath)) {
-    return rootFilePath;
-  }
-
-  return null;
 }
 
 /**

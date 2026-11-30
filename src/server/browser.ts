@@ -6,7 +6,7 @@
 import { EventEmitter } from '../utils/event-emitter.js';
 import { Logger, LogLevel } from '../utils/logger.js';
 
-const logger = new Logger({ prefix: 'browser', level: LogLevel.DEBUG });
+const logger = new Logger({ prefix: 'browser', level: LogLevel.INFO });
 
 /**
  * Browser launch options

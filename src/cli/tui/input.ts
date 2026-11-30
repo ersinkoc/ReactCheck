@@ -254,7 +254,6 @@ export class InputHandler extends EventEmitter<InputEvents> {
     // Emit specific key event if there are listeners for it
     const specificEvent = `key:${event.name}` as keyof InputEvents;
     if (this.listenerCount(specificEvent) > 0) {
-      // @ts-expect-error - dynamic event name
       this.emit(specificEvent, event);
     }
   }

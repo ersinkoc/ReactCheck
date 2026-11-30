@@ -61,17 +61,12 @@ const FRAMEWORK_DETECTORS: FrameworkDetector[] = [
       },
       {
         name: 'rsc',
-        deps: ['next'],
-        detect: async (pkg) => {
-          const version = pkg.dependencies?.['next'] ?? '';
-          const major = parseInt(version.replace(/[^0-9]/g, '').slice(0, 2), 10);
-          return major >= 13;
-        },
+        detect: (pkg) => Promise.resolve(getMajorVersion(pkg.dependencies?.['next']) >= 13),
       },
       {
         name: 'middleware',
-        detect: async (_, dir) => exists(joinPath(dir, 'middleware.ts')) ||
-          exists(joinPath(dir, 'middleware.js')),
+        detect: async (_, dir) => (await exists(joinPath(dir, 'middleware.ts'))) ||
+          (await exists(joinPath(dir, 'middleware.js'))),
       },
     ],
     tips: [
@@ -96,10 +91,7 @@ const FRAMEWORK_DETECTORS: FrameworkDetector[] = [
       {
         name: 'defer',
         deps: ['@remix-run/react'],
-        detect: async (pkg) => {
-          const version = pkg.dependencies?.['@remix-run/react'] ?? '';
-          return version.includes('1.') || version.includes('2.');
-        },
+        detect: (pkg) => Promise.resolve(getMajorVersion(pkg.dependencies?.['@remix-run/react']) >= 1),
       },
     ],
     tips: [
@@ -124,8 +116,8 @@ const FRAMEWORK_DETECTORS: FrameworkDetector[] = [
       {
         name: 'ssr',
         detect: async (_, dir) =>
-          exists(joinPath(dir, 'vite.config.ts')) ||
-          exists(joinPath(dir, 'vite.config.js')),
+          (await exists(joinPath(dir, 'vite.config.ts'))) ||
+          (await exists(joinPath(dir, 'vite.config.js'))),
       },
     ],
     tips: [
@@ -167,11 +159,7 @@ const FRAMEWORK_DETECTORS: FrameworkDetector[] = [
     features: [
       {
         name: 'v5',
-        deps: ['gatsby'],
-        detect: async (pkg) => {
-          const version = pkg.dependencies?.['gatsby'] ?? '';
-          return version.includes('5.') || version.includes('^5');
-        },
+        detect: (pkg) => Promise.resolve(getMajorVersion(pkg.dependencies?.['gatsby']) >= 5),
       },
       {
         name: 'image',
@@ -197,6 +185,17 @@ const FRAMEWORK_DETECTORS: FrameworkDetector[] = [
  * @param packageJsonPath - Path to package.json
  * @returns Framework info or null
  */
+/**
+ * Major version of a dependency range such as `^14.1.0`, `~9.5.0` or `>=13`
+ * @param range - Version range from package.json
+ * @returns Major version, or NaN when it cannot be determined (e.g. `latest`)
+ */
+export function getMajorVersion(range: unknown): number {
+  if (typeof range !== 'string') return Number.NaN;
+  const match = /(\d+)(?:\.\d+)*/.exec(range);
+  return match?.[1] !== undefined ? parseInt(match[1], 10) : Number.NaN;
+}
+
 export async function detectFramework(packageJsonPath?: string): Promise<FrameworkInfo | null> {
   // Find package.json if not provided
   let pkgPath: string | undefined = packageJsonPath;
@@ -265,7 +264,8 @@ async function matchFramework(
   }
 
   // Get version
-  const version = allDeps[mainDep]?.replace(/[\^~]/g, '') ?? 'unknown';
+  const rawVersion: unknown = allDeps[mainDep];
+  const version = typeof rawVersion === 'string' ? rawVersion.replace(/[\^~]/g, '') : 'unknown';
 
   // Detect features
   const features: string[] = [];

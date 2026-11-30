@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { EventEmitter, type EventListener } from '../../../src/utils/event-emitter.js';
+import { EventEmitter } from '../../../src/utils/event-emitter.js';
 
 // Test event types
 interface TestEvents {
@@ -390,8 +390,8 @@ describe('EventEmitter', () => {
 
       emitter.emit('data', 'test');
       expect(errorListener).toHaveBeenCalled();
-      expect(errorListener.mock.calls[0][0]).toBeInstanceOf(Error);
-      expect(errorListener.mock.calls[0][0].message).toBe('once listener error');
+      expect(errorListener.mock.calls[0]![0]).toBeInstanceOf(Error);
+      expect(errorListener.mock.calls[0]![0].message).toBe('once listener error');
     });
 
     it('should rethrow errors on error event from once listener', () => {

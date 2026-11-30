@@ -6,16 +6,15 @@
 import { parseArgs, validateArgs, getHelpText } from './args.js';
 import { runScanCommand } from './commands/scan.js';
 import { runInitCommand } from './commands/init.js';
+import { runDetectCommand } from './commands/detect.js';
+import { runReportCommand } from './commands/report.js';
 import { runInteractiveWizard } from './interactive.js';
 import { Logger, LogLevel } from '../utils/logger.js';
 import { colors, semantic } from '../utils/colors.js';
+import { VERSION } from '../version.js';
 
 const logger = new Logger({ prefix: 'ReactCheck', level: LogLevel.INFO });
 
-/**
- * Package version
- */
-const VERSION = '1.1.6';
 
 /**
  * Print version information
@@ -116,6 +115,7 @@ export class CLI {
       flags,
       positional: [],
       raw: [],
+      provided: new Set(flags.keys()),
     };
   }
 
@@ -143,8 +143,20 @@ export class CLI {
           printBanner();
           return await runInitCommand(args);
 
+        case 'detect':
+        case 'report': {
+          const errors = validateArgs(args);
+          if (errors.length > 0) {
+            for (const error of errors) {
+              logger.error(error);
+            }
+            return 2;
+          }
+          return args.command === 'detect' ? await runDetectCommand(args) : await runReportCommand(args);
+        }
+
         case 'scan':
-        default:
+        default: {
           // Check if no target URL provided - launch interactive wizard
           if (!args.target && args.raw.length === 0 && process.stdin.isTTY) {
             printBanner();
@@ -174,6 +186,7 @@ export class CLI {
 
           // Run scan command
           return await runScanCommand(args);
+        }
       }
     } catch (error) {
       logger.error('Unexpected error:', error);
@@ -188,13 +201,13 @@ export class CLI {
 async function main(): Promise<void> {
   // Catch unhandled errors globally
   process.on('uncaughtException', (error) => {
-    // eslint-disable-next-line no-console
+     
     console.error(semantic.error('Uncaught exception:'), error);
     process.exit(1);
   });
 
   process.on('unhandledRejection', (reason) => {
-    // eslint-disable-next-line no-console
+     
     console.error(semantic.error('Unhandled rejection:'), reason);
     process.exit(1);
   });
@@ -207,7 +220,7 @@ async function main(): Promise<void> {
 // Run if executed directly (not in test environment)
 if (!process.env.VITEST) {
   main().catch((error) => {
-    // eslint-disable-next-line no-console
+     
     console.error(semantic.error('Fatal error:'), error);
     process.exit(1);
   });

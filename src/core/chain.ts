@@ -132,7 +132,15 @@ export class ChainAnalyzer extends EventEmitter<ChainEvents> {
    * @returns Window key
    */
   private getWindowKey(timestamp: number): number {
-    return Math.floor(timestamp / this.windowSize);
+    // Windows start at the first render they contain. Fixed buckets
+    // (floor(ts / windowSize)) split renders that are 1ms apart whenever they
+    // straddle a bucket boundary, so cascades were missed at random.
+    for (const [key, window] of this.windows) {
+      if (timestamp >= window.startTime && timestamp < window.startTime + this.windowSize) {
+        return key;
+      }
+    }
+    return timestamp;
   }
 
   /**

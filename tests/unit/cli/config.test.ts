@@ -270,7 +270,7 @@ describe('CLI Configuration', () => {
 
     it('should validate report formats', () => {
       const config: ReactCheckConfig = {
-        report: { formats: ['html', 'invalid'] },
+        report: { formats: ['html', 'invalid'] as unknown as Array<'html'> },
       };
       const errors = validateConfig(config);
       expect(errors).toContain('Invalid report format: invalid');

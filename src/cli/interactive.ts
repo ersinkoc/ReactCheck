@@ -3,6 +3,8 @@
  * @packageDocumentation
  */
 
+/* eslint-disable no-console -- interactive wizard writes prompts to stdout */
+
 import * as readline from 'readline';
 import { colors } from '../utils/colors.js';
 

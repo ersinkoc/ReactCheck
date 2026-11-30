@@ -133,7 +133,7 @@ function getTypeName(type: FiberType): string | undefined {
   }
 
   if (typeof type === 'object') {
-    const obj = type as { displayName?: string; name?: string };
+    const obj = type;
     return obj.displayName ?? obj.name ?? undefined;
   }
 
@@ -155,6 +155,41 @@ export function isUserComponent(fiber: FiberNode): boolean {
     tag === FiberTag.ForwardRef ||
     tag === FiberTag.LazyComponent
   );
+}
+
+/**
+ * React's `PerformedWork` effect flag: set on a component fiber when its render
+ * function actually ran during the commit (cleared when React bails out).
+ */
+export const PERFORMED_WORK_FLAG = 1;
+
+/**
+ * Check whether a fiber rendered in the commit that is being processed.
+ *
+ * Mirrors the logic used by React DevTools: a fiber without an alternate was
+ * just mounted; component fibers rendered when they carry the `PerformedWork`
+ * flag; other fibers rendered when their props, state or ref changed.
+ * @param fiber - Fiber from the committed (current) tree
+ * @returns true if the fiber rendered
+ */
+export function didFiberRender(fiber: FiberNode): boolean {
+  const prev = fiber.alternate;
+  if (!prev) return true;
+
+  switch (fiber.tag) {
+    case FiberTag.FunctionComponent:
+    case FiberTag.ClassComponent:
+    case FiberTag.ContextConsumer:
+    case FiberTag.ForwardRef:
+    case FiberTag.MemoComponent:
+    case FiberTag.SimpleMemoComponent: {
+      const flags = fiber.flags ?? fiber.effectTag ?? 0;
+      return (flags & PERFORMED_WORK_FLAG) === PERFORMED_WORK_FLAG;
+    }
+    default:
+      return prev.memoizedProps !== fiber.memoizedProps ||
+        prev.memoizedState !== fiber.memoizedState;
+  }
 }
 
 /**

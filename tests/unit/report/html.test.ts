@@ -312,7 +312,7 @@ describe('HTML Report Generator', () => {
 
     it('should escape HTML in component names', () => {
       const report = createMockReport();
-      report.components[0].name = '<script>alert("XSS")</script>';
+      report.components[0]!.name = '<script>alert("XSS")</script>';
       const html = generateHTMLReport(report);
       expect(html).not.toContain('<script>alert("XSS")</script>');
       expect(html).toContain('&lt;script&gt;');

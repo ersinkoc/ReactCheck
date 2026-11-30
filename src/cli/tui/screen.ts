@@ -48,9 +48,9 @@ interface Cell {
   /** Character to display */
   char: string;
   /** Foreground color code */
-  fg?: string;
+  fg?: string | undefined;
   /** Background color code */
-  bg?: string;
+  bg?: string | undefined;
   /** Whether cell has been modified */
   dirty: boolean;
 }

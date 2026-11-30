@@ -6,6 +6,21 @@
 import type { RenderInfo, RenderChainInfo, Severity } from '../types.js';
 
 /**
+ * Escape text for insertion into the overlay's innerHTML (component names come
+ * from the scanned application)
+ * @param value - Raw text
+ * @returns HTML-escaped text
+ */
+function escapeOverlayHtml(value: string): string {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
  * Overlay configuration
  */
 export interface OverlayConfig {
@@ -121,6 +136,12 @@ export class Overlay {
   /** Retry count for init */
   private initRetryCount: number = 0;
 
+  /** Pending init retry timer (document.body not ready yet) */
+  private initRetryTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Aborts document-level listeners (drag handling) on destroy */
+  private documentListeners: AbortController | null = null;
+
   /**
    * Initialize the overlay
    */
@@ -132,9 +153,12 @@ export class Overlay {
 
     // Retry if document.body not ready (max 10 retries)
     if (!document.body) {
-      if (this.initRetryCount < 10) {
+      if (this.initRetryCount < 10 && this.initRetryTimer === null) {
         this.initRetryCount++;
-        setTimeout(() => this.init(), 100);
+        this.initRetryTimer = setTimeout(() => {
+          this.initRetryTimer = null;
+          this.init();
+        }, 100);
       }
       return;
     }
@@ -182,6 +206,18 @@ export class Overlay {
    * Destroy the overlay
    */
   destroy(): void {
+    // Cancel a pending init retry so the overlay is not re-created after destroy
+    if (this.initRetryTimer !== null) {
+      clearTimeout(this.initRetryTimer);
+      this.initRetryTimer = null;
+    }
+
+    // Remove document-level listeners (drag handling)
+    if (this.documentListeners) {
+      this.documentListeners.abort();
+      this.documentListeners = null;
+    }
+
     // Stop stats interval
     if (this.statsInterval) {
       clearInterval(this.statsInterval);
@@ -1175,6 +1211,9 @@ export class Overlay {
       initialY = element.offsetTop;
     });
 
+    this.documentListeners ??= new AbortController();
+    const { signal } = this.documentListeners;
+
     document.addEventListener('mousemove', (e) => {
       if (!isDragging) return;
       const dx = e.clientX - startX;
@@ -1182,11 +1221,11 @@ export class Overlay {
       element.style.left = `${initialX + dx}px`;
       element.style.top = `${initialY + dy}px`;
       element.style.right = 'auto';
-    });
+    }, { signal });
 
     document.addEventListener('mouseup', () => {
       isDragging = false;
-    });
+    }, { signal });
   }
 
   /** Maximum number of highlights to show at once */
@@ -1528,7 +1567,7 @@ export class Overlay {
         <div class="component-item">
           <div class="component-severity" style="background: ${color}"></div>
           <div class="component-info">
-            <div class="component-name">${name}</div>
+            <div class="component-name">${escapeOverlayHtml(name)}</div>
             <div class="component-meta">${avgTime}ms avg · ${timeStr}</div>
           </div>
           <div class="component-count" style="color: ${color}">${tracked.count}</div>
@@ -1557,11 +1596,11 @@ export class Overlay {
     }
 
     list.innerHTML = this.renderChains.slice(0, 10).map((chain) => {
-      const flow = chain.chain.map((c) => `<span class="chain-node">${c}</span>`).join('<span class="chain-arrow">→</span>');
+      const flow = chain.chain.map((c) => `<span class="chain-node">${escapeOverlayHtml(c)}</span>`).join('<span class="chain-arrow">→</span>');
       return `
         <div class="chain-item">
           <div class="chain-header">
-            <span class="chain-trigger">${chain.trigger}</span>
+            <span class="chain-trigger">${escapeOverlayHtml(chain.trigger)}</span>
             <span class="chain-count">${chain.chain.length} components</span>
           </div>
           <div class="chain-flow">${flow}</div>

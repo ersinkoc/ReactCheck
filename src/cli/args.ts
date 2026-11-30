@@ -6,7 +6,7 @@
 /**
  * Supported CLI commands
  */
-export type Command = 'scan' | 'init' | 'help' | 'version';
+export type Command = 'scan' | 'init' | 'detect' | 'report' | 'help' | 'version';
 
 /**
  * Parsed command line arguments
@@ -22,6 +22,10 @@ export interface ParsedArgs {
   positional: string[];
   /** Original arguments */
   raw: string[];
+  /** Flags that were given explicitly on the command line (not defaults) */
+  provided?: Set<string>;
+  /** Unrecognised flags (reported by validateArgs) */
+  unknown?: string[];
 }
 
 /**
@@ -145,7 +149,25 @@ const FLAG_DEFINITIONS: Record<string, ArgDef> = {
     takesValue: true,
     default: '3199',
   },
+  json: {
+    description: 'Print machine-readable JSON (detect command)',
+    default: false,
+  },
 };
+
+/** Valid report formats */
+const REPORT_FORMATS = ['html', 'json', 'md', 'all'] as const;
+
+/**
+ * Split a `--format` value such as `html,json` into individual formats
+ * @param value - Raw flag value
+ * @returns Formats (duplicates removed, `all` expanded)
+ */
+export function parseFormatList(value: string): string[] {
+  const parts = value.split(',').map((p) => p.trim().toLowerCase()).filter((p) => p.length > 0);
+  if (parts.includes('all')) return ['html', 'json', 'md'];
+  return [...new Set(parts)];
+}
 
 /**
  * Build a map of short flags to long flags
@@ -168,11 +190,24 @@ const SHORT_FLAGS = buildShortFlagMap();
  * @returns Parsed arguments
  */
 export function parseArgs(argv: string[]): ParsedArgs {
+  const provided = new Set<string>();
+  const unknown: string[] = [];
   const result: ParsedArgs = {
     command: 'scan',
     flags: new Map(),
     positional: [],
     raw: argv,
+    provided,
+    unknown,
+  };
+
+  const setFlag = (name: string, value: string | boolean, original: string): void => {
+    if (!(name in FLAG_DEFINITIONS)) {
+      unknown.push(original);
+      return;
+    }
+    result.flags.set(name, value);
+    provided.add(name);
   };
 
   // Set defaults
@@ -199,8 +234,8 @@ export function parseArgs(argv: string[]): ParsedArgs {
         i++;
         continue;
       }
-      if (arg === 'init') {
-        result.command = 'init';
+      if (arg === 'init' || arg === 'detect' || arg === 'report') {
+        result.command = arg;
         i++;
         continue;
       }
@@ -221,7 +256,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
       const eqIndex = arg.indexOf('=');
       const flagName = arg.slice(2, eqIndex);
       const value = arg.slice(eqIndex + 1);
-      result.flags.set(flagName, value);
+      setFlag(flagName, value, arg);
       i++;
       continue;
     }
@@ -235,14 +270,14 @@ export function parseArgs(argv: string[]): ParsedArgs {
         // Check for next arg as value
         const nextArg = argv[i + 1];
         if (nextArg && !nextArg.startsWith('-')) {
-          result.flags.set(flagName, nextArg);
+          setFlag(flagName, nextArg, arg);
           i += 2;
           continue;
         }
       }
 
       // Boolean flag
-      result.flags.set(flagName, true);
+      setFlag(flagName, true, arg);
       i++;
       continue;
     }
@@ -257,7 +292,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
 
         // Check for value attached: -fvalue (only if flag takes value)
         if (arg.length > 2 && def?.takesValue) {
-          result.flags.set(longFlag, arg.slice(2));
+          setFlag(longFlag, arg.slice(2), arg);
           i++;
           continue;
         }
@@ -270,7 +305,9 @@ export function parseArgs(argv: string[]): ParsedArgs {
             if (sf) {
               const lf = SHORT_FLAGS.get(sf);
               if (lf) {
-                result.flags.set(lf, true);
+                setFlag(lf, true, `-${sf}`);
+              } else {
+                unknown.push(`-${sf}`);
               }
             }
           }
@@ -281,13 +318,13 @@ export function parseArgs(argv: string[]): ParsedArgs {
         if (def?.takesValue) {
           const nextArg = argv[i + 1];
           if (nextArg && !nextArg.startsWith('-')) {
-            result.flags.set(longFlag, nextArg);
+            setFlag(longFlag, nextArg, arg);
             i += 2;
             continue;
           }
         }
 
-        result.flags.set(longFlag, true);
+        setFlag(longFlag, true, arg);
         i++;
         continue;
       }
@@ -299,7 +336,9 @@ export function parseArgs(argv: string[]): ParsedArgs {
           if (sf) {
             const lf = SHORT_FLAGS.get(sf);
             if (lf) {
-              result.flags.set(lf, true);
+              setFlag(lf, true, `-${sf}`);
+            } else {
+              unknown.push(`-${sf}`);
             }
           }
         }
@@ -320,7 +359,8 @@ export function parseArgs(argv: string[]): ParsedArgs {
       continue;
     }
 
-    // Unknown flag
+    // Unknown flag (e.g. "-x" or a lone "-")
+    unknown.push(arg);
     i++;
   }
 
@@ -383,41 +423,75 @@ export function getNumberFlag(args: ParsedArgs, name: string): number | undefine
 export function validateArgs(args: ParsedArgs): string[] {
   const errors: string[] = [];
 
+  for (const flag of args.unknown ?? []) {
+    errors.push(`Unknown option: ${flag}`);
+  }
+
+  // Flags that need a value but were given none (e.g. "--duration" at the end)
+  for (const [name, def] of Object.entries(FLAG_DEFINITIONS)) {
+    if (def.takesValue && args.flags.get(name) === true) {
+      errors.push(`Option --${name} requires a value`);
+    }
+  }
+
   // Scan command requires target
   if (args.command === 'scan' && !args.target) {
     errors.push('Target URL is required for scan command');
   }
 
+  if (args.command === 'report' && args.positional.length === 0) {
+    errors.push('Input JSON report path is required for report command');
+  }
+
   // Validate URL format
   if (args.target) {
     try {
-      // Add protocol if missing
-      const url = args.target.includes('://')
-        ? args.target
-        : `http://${args.target}`;
-      new URL(url);
+      const url = new URL(normalizeTarget(args.target));
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+        errors.push(`Invalid URL: ${args.target} (only http and https are supported)`);
+      }
     } catch {
       errors.push(`Invalid URL: ${args.target}`);
     }
   }
 
-  // Validate format choice
+  // Validate format choice (comma-separated list allowed: html,json)
   const format = getStringFlag(args, 'format');
-  if (format && !['html', 'json', 'md', 'all'].includes(format)) {
-    errors.push(`Invalid format: ${format}. Must be one of: html, json, md, all`);
+  if (format !== undefined) {
+    const formats = parseFormatList(format);
+    const invalid = formats.filter((f) => !(REPORT_FORMATS as readonly string[]).includes(f));
+    if (formats.length === 0 || invalid.length > 0) {
+      errors.push(`Invalid format: ${format}. Must be one or more of: html, json, md, all (comma-separated)`);
+    }
   }
 
-  // Validate port
-  const port = getNumberFlag(args, 'port');
-  if (port !== undefined && (port < 1 || port > 65535)) {
-    errors.push(`Invalid port: ${port}. Must be between 1 and 65535`);
-  }
+  // Validate numeric flags
+  const integerFlag = (name: string, min: number, max: number): number | undefined => {
+    const raw = getStringFlag(args, name);
+    if (raw === undefined) return undefined;
+    const value = Number(raw);
+    if (!Number.isInteger(value) || value < min || value > max) {
+      errors.push(`Invalid value for --${name}: ${raw}. Must be an integer between ${min} and ${max}`);
+      return undefined;
+    }
+    return value;
+  };
 
-  // Validate thresholds
-  const critical = getNumberFlag(args, 'threshold-critical');
-  const warning = getNumberFlag(args, 'threshold-warning');
+  integerFlag('port', 1, 65535);
+  integerFlag('webui-port', 1, 65535);
+  integerFlag('fps-threshold', 1, 240);
+  const critical = integerFlag('threshold-critical', 1, Number.MAX_SAFE_INTEGER);
+  const warning = integerFlag('threshold-warning', 1, Number.MAX_SAFE_INTEGER);
   if (critical !== undefined && warning !== undefined && critical <= warning) {
     errors.push('Critical threshold must be greater than warning threshold');
+  }
+
+  const duration = getStringFlag(args, 'duration');
+  if (duration !== undefined) {
+    const value = Number(duration);
+    if (!Number.isFinite(value) || value <= 0) {
+      errors.push(`Invalid value for --duration: ${duration}. Must be a positive number of seconds`);
+    }
   }
 
   return errors;
@@ -434,6 +508,9 @@ export function getHelpText(): string {
     '',
     'Usage:',
     '  react-check <url> [options]     Scan a React application',
+    '  react-check scan <url>          Same as above',
+    '  react-check detect [path]       Detect the React framework of a project',
+    '  react-check report <file.json>  Re-generate reports from a JSON report',
     '  react-check init                Create default config file',
     '  react-check help                Show this help message',
     '  react-check version             Show version number',
@@ -443,8 +520,8 @@ export function getHelpText(): string {
 
   // Group flags
   const groups: Record<string, string[]> = {
-    'General': ['help', 'version', 'verbose', 'config'],
-    'Mode': ['proxy', 'tui', 'silent', 'headless', 'watch'],
+    'General': ['help', 'version', 'verbose', 'config', 'json'],
+    'Mode': ['proxy', 'tui', 'silent', 'headless', 'watch', 'webui', 'webui-port'],
     'Report': ['report', 'format', 'output', 'fix'],
     'Thresholds': ['threshold-critical', 'threshold-warning', 'fps-threshold'],
     'Network': ['port', 'duration'],
@@ -484,9 +561,16 @@ export function getHelpText(): string {
   lines.push('  react-check localhost:3000');
   lines.push('  react-check https://myapp.dev --report --format=html');
   lines.push('  react-check localhost:3000 --proxy --fix --verbose');
-  lines.push('  react-check localhost:3000 --silent --report --output=./ci-reports');
+  lines.push('  react-check localhost:3000 --silent --headless --duration 30 --format json --output ./ci-reports');
+  lines.push('  react-check detect ./my-app');
+  lines.push('  react-check report ./ci-reports/reactcheck-report-123.json --format html,md');
   lines.push('');
-  lines.push('Documentation: https://ersinkoc.github.io/reactcheck');
+  lines.push('Exit codes:');
+  lines.push('  0  scan finished without critical issues');
+  lines.push('  1  scan finished and found critical issues');
+  lines.push('  2  invalid usage or the scan could not run');
+  lines.push('');
+  lines.push('Documentation: https://reactcheck.oxog.dev');
   lines.push('');
 
   return lines.join('\n');

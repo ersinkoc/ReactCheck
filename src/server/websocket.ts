@@ -25,6 +25,9 @@ const OPCODE = {
  */
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
+/** Largest accepted frame payload (render messages are tiny; this bounds memory use) */
+export const MAX_FRAME_PAYLOAD = 16 * 1024 * 1024;
+
 /**
  * WebSocket client connection
  */
@@ -77,7 +80,7 @@ export class WebSocketClient extends EventEmitter<{
    * Process received frames
    */
   private processFrames(): void {
-    while (this.frameBuffer.length >= 2) {
+    while (this.isOpen && this.frameBuffer.length >= 2) {
       const frame = this.parseFrame();
       if (!frame) break;
 
@@ -123,9 +126,20 @@ export class WebSocketClient extends EventEmitter<{
       offset = 4;
     } else if (payloadLength === 127) {
       if (this.frameBuffer.length < 10) return null;
-      // For simplicity, we only handle 32-bit lengths
+      const high = this.frameBuffer.readUInt32BE(2);
       payloadLength = this.frameBuffer.readUInt32BE(6);
       offset = 10;
+      if (high !== 0) {
+        payloadLength = Number.POSITIVE_INFINITY;
+      }
+    }
+
+    // Refuse oversized frames instead of buffering them forever
+    if (payloadLength > MAX_FRAME_PAYLOAD) {
+      this.frameBuffer = Buffer.alloc(0);
+      this.close(1009, 'Message too big');
+      this.socket.destroy();
+      return null;
     }
 
     // Masking key
@@ -391,6 +405,11 @@ export class WebSocketServer extends EventEmitter<WebSocketServerEvents> {
       this.server.once('error', reject);
       this.server.listen(this.port, () => {
         this.server.removeListener('error', reject);
+        // Resolve the real port when listening on port 0 (ephemeral)
+        const address = this.server.address();
+        if (address && typeof address === 'object') {
+          this.port = address.port;
+        }
         this.emit('listening', { port: this.port });
         resolve();
       });
@@ -413,6 +432,15 @@ export class WebSocketServer extends EventEmitter<WebSocketServerEvents> {
         resolve();
       });
     });
+  }
+
+  /**
+   * Get the port the server listens on (the real port after start() when
+   * constructed with port 0)
+   * @returns Port number
+   */
+  getPort(): number {
+    return this.port;
   }
 
   /**
@@ -462,11 +490,17 @@ export function handleBrowserMessages(
   handler: (message: BrowserMessage) => void
 ): void {
   client.on('message', (data) => {
+    let message: unknown;
     try {
-      const message = JSON.parse(data) as BrowserMessage;
-      handler(message);
-    } catch (error) {
-      // Invalid JSON, ignore
+      message = JSON.parse(data);
+    } catch {
+      // Invalid JSON from the page: ignore the frame
+      return;
     }
+    if (message === null || typeof message !== 'object' || typeof (message as { type?: unknown }).type !== 'string') {
+      return;
+    }
+    // Handler errors are not swallowed here (they used to be hidden by the JSON try/catch)
+    handler(message as BrowserMessage);
   });
 }

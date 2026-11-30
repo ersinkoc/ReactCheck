@@ -309,7 +309,7 @@ export class Logger {
     for (const col of cols) {
       widths[col] = col.length;
       for (const row of data) {
-        const value = String(row[col] ?? '');
+        const value = formatCell(row[col]);
         widths[col] = Math.max(widths[col] ?? 0, value.length);
       }
     }
@@ -323,7 +323,7 @@ export class Logger {
 
     // Build rows
     for (const row of data) {
-      const line = cols.map((col) => String(row[col] ?? '').padEnd(widths[col] ?? 0)).join(' │ ');
+      const line = cols.map((col) => formatCell(row[col]).padEnd(widths[col] ?? 0)).join(' │ ');
       this.output.log(line);
     }
   }
@@ -383,3 +383,30 @@ export class Logger {
  * Default logger instance
  */
 export const logger = new Logger({ prefix: 'ReactCheck' });
+
+/**
+ * Stringify a table cell (objects as JSON instead of "[object Object]")
+ * @param value - Cell value
+ * @returns Display string
+ */
+function formatCell(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'object') {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return Object.prototype.toString.call(value);
+    }
+  }
+  switch (typeof value) {
+    case 'string':
+      return value;
+    case 'number':
+    case 'boolean':
+    case 'bigint':
+    case 'symbol':
+      return value.toString();
+    default:
+      return '[function]';
+  }
+}

@@ -154,7 +154,7 @@ describe('JSON Report Generator', () => {
 
     it('should handle Infinity minRenderTime', () => {
       const report = createMockReport();
-      report.components[0].minRenderTime = Infinity;
+      report.components[0]!.minRenderTime = Infinity;
       const json = generateJSONReport(report);
       const parsed = JSON.parse(json);
       expect(parsed.components[0].minRenderTime).toBe(0);
@@ -195,7 +195,7 @@ describe('JSON Report Generator', () => {
 
     it('should handle null parent', () => {
       const report = createMockReport();
-      report.components[0].parent = undefined;
+      (report.components[0] as { parent?: string | null | undefined }).parent = undefined;
       const json = generateJSONReport(report);
       const parsed = JSON.parse(json);
       expect(parsed.components[0].parent).toBeNull();
@@ -203,7 +203,7 @@ describe('JSON Report Generator', () => {
 
     it('should handle null impact', () => {
       const report = createMockReport();
-      report.suggestions[0].impact = undefined;
+      (report.suggestions[0] as { impact?: unknown }).impact = undefined;
       const json = generateJSONReport(report);
       const parsed = JSON.parse(json);
       expect(parsed.suggestions[0].impact).toBeNull();

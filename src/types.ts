@@ -286,13 +286,16 @@ export interface FrameworkOptions {
 /**
  * Custom rule configuration
  */
+export type RuleLevel = 'off' | 'warn' | 'error';
+
+/**
+ * Fix-suggestion rule settings, keyed by rule id. Built-in rule ids:
+ * `unnecessary-rerenders-memo`, `expensive-computation-memo`,
+ * `function-prop-stability`, `context-over-subscription`, `state-too-high`,
+ * `extract-heavy-child`. Setting a rule to `off` disables its suggestions.
+ */
 export interface RuleOptions {
-  /** Rule for inline function props */
-  'no-inline-functions'?: 'off' | 'warn' | 'error';
-  /** Rule for preferring React.memo */
-  'prefer-memo'?: 'off' | 'warn' | 'error';
-  /** Rule for context size */
-  'context-size'?: ['off' | 'warn' | 'error', { maxConsumers: number }];
+  [ruleId: string]: RuleLevel | [RuleLevel, Record<string, unknown>] | undefined;
 }
 
 /**
@@ -479,6 +482,12 @@ export interface FiberNode {
   sibling: FiberNode | null;
   memoizedProps: Record<string, unknown> | null;
   memoizedState: unknown;
+  /** The previous committed version of this fiber (null on mount) */
+  alternate?: FiberNode | null;
+  /** React effect flags (`effectTag` in React 16) */
+  flags?: number;
+  /** React 16 name of `flags` */
+  effectTag?: number;
   actualDuration?: number;
   actualStartTime?: number;
   selfBaseDuration?: number;
@@ -490,8 +499,17 @@ export interface FiberNode {
  */
 export type FiberType =
   | string
-  | ((...args: unknown[]) => unknown) & { name?: string; displayName?: string }
-  | { name?: string; displayName?: string }
+  | ((...args: never[]) => unknown) & { name?: string; displayName?: string }
+  | (abstract new (...args: never[]) => unknown) & { name?: string; displayName?: string }
+  | {
+      name?: string;
+      displayName?: string;
+      /** ForwardRef render function */
+      render?: unknown;
+      /** Memo inner type */
+      type?: unknown;
+      $$typeof?: symbol;
+    }
   | null;
 
 /**
@@ -507,6 +525,10 @@ export interface ReactDevToolsHook {
     priorityLevel: unknown
   ) => void;
   onCommitFiberUnmount: (rendererID: number, fiber: FiberNode) => void;
+  /** Called by React before rendering a root (optional) */
+  onScheduleFiberRoot?: (rendererID: number, root: unknown, children: unknown) => void;
+  /** Called by React after passive effects of a commit (optional) */
+  onPostCommitFiberRoot?: (rendererID: number, root: unknown) => void;
 }
 
 /**

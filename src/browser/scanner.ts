@@ -15,8 +15,11 @@ import {
   getComponentName,
   isUserComponent,
   createRenderInfo,
+  didFiberRender,
+  FiberTag,
 } from '../core/fiber.js';
 import { Overlay } from './overlay.js';
+import { matchComponentPattern } from '../utils/pattern.js';
 
 /**
  * Render event with DOM element reference
@@ -65,9 +68,6 @@ export class BrowserScanner extends EventEmitter<BrowserScannerEvents> {
   /** React version detected */
   private reactVersion: string = 'unknown';
 
-  /** Previous fiber states for comparison */
-  private prevFiberStates: WeakMap<FiberNode, { props: unknown; state: unknown }> = new WeakMap();
-
   /** Component render counts */
   private renderCounts: Map<string, number> = new Map();
 
@@ -88,7 +88,7 @@ export class BrowserScanner extends EventEmitter<BrowserScannerEvents> {
   constructor(config: Partial<ScannerConfig> = {}, win?: WindowWithReactDevTools) {
     super();
     this.config = { ...DEFAULT_CONFIG, ...config };
-    this.win = win ?? (typeof window !== 'undefined' ? window as WindowWithReactDevTools : {} as WindowWithReactDevTools);
+    this.win = win ?? (typeof window !== 'undefined' ? window : {} as WindowWithReactDevTools);
   }
 
   /**
@@ -99,6 +99,10 @@ export class BrowserScanner extends EventEmitter<BrowserScannerEvents> {
    * @returns DOM Element or null
    */
   private getDOMElement(fiber: FiberNode): Element | null {
+    if (typeof Element === 'undefined') {
+      return null;
+    }
+
     // First try stateNode directly
     if (fiber.stateNode instanceof Element) {
       return fiber.stateNode;
@@ -191,7 +195,6 @@ export class BrowserScanner extends EventEmitter<BrowserScannerEvents> {
    */
   reset(): void {
     this.renderCounts.clear();
-    this.prevFiberStates = new WeakMap();
   }
 
   /**
@@ -207,17 +210,18 @@ export class BrowserScanner extends EventEmitter<BrowserScannerEvents> {
     }
 
     // Store original method
-    this.originalOnCommitFiberRoot = hook.onCommitFiberRoot.bind(hook);
+    const original = hook.onCommitFiberRoot;
+    this.originalOnCommitFiberRoot = original;
 
     // Override commit method
     hook.onCommitFiberRoot = (rendererID, root, priorityLevel) => {
       // Call original first
-      if (this.originalOnCommitFiberRoot) {
-        this.originalOnCommitFiberRoot(rendererID, root, priorityLevel);
-      }
+      original.call(hook, rendererID, root, priorityLevel);
 
-      // Process the commit
-      this.processCommit(root.current);
+      // Process the commit (ignored after stop())
+      if (this.running) {
+        this.processCommit(root.current);
+      }
     };
 
     // Detect React version
@@ -239,7 +243,11 @@ export class BrowserScanner extends EventEmitter<BrowserScannerEvents> {
         return id;
       },
       onCommitFiberRoot: (_rendererID, root, _priorityLevel) => {
-        this.processCommit(root.current);
+        // React keeps a reference to this hook, so stop() cannot remove it;
+        // ignore commits while the scanner is stopped instead.
+        if (this.running) {
+          this.processCommit(root.current);
+        }
       },
       onCommitFiberUnmount: () => {},
     };
@@ -278,33 +286,46 @@ export class BrowserScanner extends EventEmitter<BrowserScannerEvents> {
   }
 
   /**
-   * Process a fiber commit (public for IIFE hook integration)
-   * @param rootFiber - Root fiber of the committed tree
+   * Process a fiber commit (public for IIFE hook integration).
+   *
+   * Only components that actually rendered in this commit are reported: React
+   * reuses untouched subtrees (their `child` pointer is shared with the
+   * alternate) and bailed-out components do not get the `PerformedWork` flag.
+   * @param rootFiber - Root fiber of the committed tree (`root.current`)
    */
   processCommit(rootFiber: FiberNode): void {
-    // Walk the fiber tree and find all user components that rendered
-    this.walkFiber(rootFiber, null);
-  }
+    // Iterative traversal so that very wide/deep trees cannot overflow the stack
+    const stack: Array<{ fiber: FiberNode; parent: string | null }> = [{ fiber: rootFiber, parent: null }];
 
-  /**
-   * Walk the fiber tree
-   * @param fiber - Current fiber
-   * @param parent - Parent component name
-   */
-  private walkFiber(fiber: FiberNode | null, parent: string | null): void {
-    if (!fiber) return;
+    while (stack.length > 0) {
+      const item = stack.pop();
+      if (!item) continue;
+      const { fiber } = item;
+      let parent = item.parent;
 
-    // Process this fiber if it's a user component
-    if (isUserComponent(fiber)) {
-      this.processFiber(fiber, parent);
-      parent = getComponentName(fiber);
+      if (fiber.sibling) {
+        stack.push({ fiber: fiber.sibling, parent: item.parent });
+      }
+
+      if (isUserComponent(fiber)) {
+        // MemoComponent wrappers render through their inner component fiber;
+        // counting both would report every memo render twice.
+        if (fiber.tag !== FiberTag.MemoComponent && didFiberRender(fiber)) {
+          this.processFiber(fiber, parent);
+        }
+        parent = getComponentName(fiber);
+      }
+
+      // Skip subtrees React did not touch in this commit
+      const alternate = fiber.alternate;
+      if (alternate && fiber !== rootFiber && fiber.child === alternate.child) {
+        continue;
+      }
+
+      if (fiber.child) {
+        stack.push({ fiber: fiber.child, parent });
+      }
     }
-
-    // Walk children
-    this.walkFiber(fiber.child, parent);
-
-    // Walk siblings
-    this.walkFiber(fiber.sibling, parent);
   }
 
   /**
@@ -320,18 +341,16 @@ export class BrowserScanner extends EventEmitter<BrowserScannerEvents> {
       return;
     }
 
-    // Get previous state
-    const prevState = this.prevFiberStates.get(fiber);
-
-    // Determine render phase
-    const phase: 'mount' | 'update' = prevState ? 'update' : 'mount';
+    // Compare against the previous committed version of this fiber
+    const alternate = fiber.alternate ?? null;
+    const phase: 'mount' | 'update' = alternate ? 'update' : 'mount';
 
     // Create render info
     const renderInfo = createRenderInfo(
       fiber,
       phase,
-      prevState?.props as Record<string, unknown> | null,
-      prevState?.state
+      alternate ? alternate.memoizedProps ?? {} : null,
+      alternate ? alternate.memoizedState : undefined
     );
 
     // Update render count
@@ -339,12 +358,6 @@ export class BrowserScanner extends EventEmitter<BrowserScannerEvents> {
     const newCount = currentCount + 1;
     this.renderCounts.set(componentName, newCount);
     renderInfo.renderCount = newCount;
-
-    // Store current state for future comparison
-    this.prevFiberStates.set(fiber, {
-      props: fiber.memoizedProps,
-      state: fiber.memoizedState,
-    });
 
     // Get DOM element for this fiber
     const domElement = this.getDOMElement(fiber);
@@ -398,17 +411,7 @@ export class BrowserScanner extends EventEmitter<BrowserScannerEvents> {
    * @returns true if matches
    */
   private matchPattern(name: string, pattern: string): boolean {
-    // Simple pattern matching (supports * wildcard)
-    const regexPattern = pattern
-      .replace(/\*/g, '.*')
-      .replace(/\?/g, '.');
-
-    try {
-      const regex = new RegExp(`^${regexPattern}$`);
-      return regex.test(name);
-    } catch {
-      return false;
-    }
+    return matchComponentPattern(name, pattern);
   }
 
   /**

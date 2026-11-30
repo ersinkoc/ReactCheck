@@ -5,6 +5,92 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-11-30
+
+### Fixed
+
+- **Importing the package crashed in Node.js.** `import`/`require('@oxog/react-check')` threw
+  `ReferenceError: window is not defined` in 1.2.0 (ESM and CommonJS) because the browser
+  injection script, including its self-installing IIFE, was bundled into the main entry. The
+  entry is now side-effect free and safe for Node.js, SSR and test runners; the IIFE only lives
+  in `dist/browser-inject.global.js`.
+- **Render counts were wrong.** Every commit was processed twice (the injected hook and
+  `BrowserScanner.start()` both forwarded it) and the whole fiber tree was walked each time, so
+  every mounted component was reported as rendering on every commit (e.g. a memoized child that
+  rendered once was reported 61 times and flagged critical). Only fibers that actually rendered
+  are counted now (React's `PerformedWork` flag, untouched subtrees skipped), `React.memo`
+  wrappers are not double counted, and "unnecessary" renders are judged against the previous
+  committed fiber instead of stale state. Works with development and production React builds.
+- `quickScan()` never worked: it launched the browser without the ReactCheck script and always
+  failed with `REACT_NOT_FOUND`. It now runs the same pipeline as the CLI (internal WebSocket
+  server on a free port, injected script, scanner) and returns a real report.
+- `--proxy` mode printed a `<script>` URL that nothing served. The CLI now starts the proxy on
+  `--port + 1`, which serves the real browser script and injects it at the start of `<head>`.
+  `ProxyServer` also served a stub instead of the scanner, injected after `</body>` (too late
+  for React) and forwarded `Transfer-Encoding: chunked` together with `Content-Length`, which
+  produced invalid HTTP responses for chunked upstream pages.
+- Config file values (`thresholds`, `report.output`, `report.formats`) were always overridden
+  by the CLI's built-in defaults. Precedence is now: command-line flag > config file > default.
+  Config `include`/`exclude` and `rules` are applied too.
+- Config file lookup (`findUp`) only checked the current directory and its parent; it now
+  walks up to the filesystem root.
+- `react-check detect` and `react-check report` (documented in the README) did not exist: the
+  words were treated as URLs and a browser was launched at `http://detect`. Both commands are
+  implemented.
+- `--format html,json` (documented) was rejected; comma-separated formats are accepted.
+- Unknown options and options missing a value were silently ignored (`--duraton 30` scanned
+  forever in CI); they now exit with code 2. Non-http(s) targets are rejected.
+- `--version` printed 1.1.6 and reports were stamped `1.1.6`; the exported `VERSION` was
+  `1.0.0`. All now come from one constant that a test keeps equal to `package.json`.
+- "Avg FPS" was renders per second (e.g. 232). FPS is now measured in the page with
+  `requestAnimationFrame`; `Scanner.recordFps()` accepts external samples.
+- `createScanner({ include, exclude })` ignored both options.
+- Framework detection: `rsc` was reported for every Next.js version (and `^9.5.0` was parsed
+  as 95), Gatsby 4 was reported as `v5`, and `middleware.js` / `vite.config.js` were never
+  detected (`Promise || Promise`).
+- Render chains were missed at random when two renders 1 ms apart straddled a 16 ms bucket.
+- Browser cleanup: `ReactCheckInjector.destroy()` reconnected right after closing the socket,
+  left the DevTools hook wrapped and timers running; `Overlay.destroy()` left document
+  listeners behind and a pending init retry could re-create the overlay; `BrowserScanner.stop()`
+  kept processing commits when it had installed its own hook and restored a bound copy of the
+  original hook function. The offline message queue is now bounded.
+- Very wide component trees (100k siblings) overflowed the stack; traversal is iterative.
+- Component names and chain triggers were inserted into the overlay HTML unescaped.
+- The WebSocket server buffered frames of any announced size; frames over 16 MiB now close
+  the connection. Handler exceptions are no longer hidden by the JSON parse `try`.
+- `Scanner` timers no longer keep a Node.js process alive.
+- `EventEmitter<T>` rejected plain `interface` event maps (index signature required).
+- `FiberType` rejected class components; `ReactDevToolsHook` lacked the optional React hooks;
+  `RuleOptions` only allowed three rule ids that did not exist.
+- A leftover debug `console.log` ("Overlay check") was printed during every scan.
+
+### Added
+
+- `react-check detect [path] [--json]` and `react-check report <file.json>` commands.
+- Exit codes are documented: `0` clean, `1` critical issues found, `2` usage or runtime error.
+- `quickScan` options `thresholds`, `include`, `exclude`, `port`, `browserArgs`.
+- `installReactCheck(window)`, `loadInjectionScript(port)`, `matchComponentPattern()` and
+  `Scanner.recordFps()` / `isComponentIncluded()` exports; `WebSocketServer` and
+  `ProxyServer` accept port `0` and report the real port.
+- `"./package.json"` export.
+
+### Changed
+
+- Puppeteer is only auto-installed in an interactive terminal outside CI. In CI, without a
+  TTY, or with `REACTCHECK_NO_INSTALL=1` the scan exits with code 2 and explains what to
+  install. Missing `browser-inject.global.js` is now an error instead of a silent no-op script.
+- Shared code is split into chunks, so `@oxog/react-check` and its subpath entries
+  (`/scanner`, `/chain`, `/fix`, `/detect`) share one copy of each class (`instanceof` works
+  across entries).
+- `--output` or `--format` imply `--report`.
+- `BrowserLauncher`/`ProxyServer` no longer print debug-level logs.
+- Fix-suggestion rule ids in generated configs are the real ones
+  (`unnecessary-rerenders-memo`, `function-prop-stability`, ...).
+- Tooling: lint covers `src` and `tests` with zero warnings, tests are type-checked, coverage
+  thresholds are enforced, `npm run test:package` verifies the packed archive (ESM, CJS,
+  NodeNext types, CLI bins, and an end-to-end scan when Chrome is available), CI runs on
+  Node 18–24 and publishing is a manual workflow.
+
 ## [1.2.0] - 2025-12-31
 
 ### Added

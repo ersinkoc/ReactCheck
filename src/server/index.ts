@@ -22,3 +22,8 @@ export {
   type BrowserLaunchOptions,
   type BrowserEvents,
 } from './browser.js';
+
+export {
+  loadInjectionScript,
+  INJECTION_SCRIPT_FILE,
+} from './inject-script.js';

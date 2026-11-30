@@ -6,9 +6,9 @@
 import type { ComponentStats, SessionSummary, FixSuggestion, RenderChainInfo } from '../../types.js';
 import { colors, semantic, getSeverityEmoji } from '../../utils/colors.js';
 import { formatDuration, formatNumber, formatFps, formatRenderTime } from '../../utils/format.js';
-import { ScreenBuffer, ANSI } from './screen.js';
-import { drawBox, drawDivider, createProgressBar, getSpinner } from './box.js';
-import { List, createComponentListItems, type ListItem } from './list.js';
+import { ScreenBuffer } from './screen.js';
+import { drawBox, drawDivider, getSpinner } from './box.js';
+import { List, createComponentListItems } from './list.js';
 import { InputHandler, KeyBindings } from './input.js';
 import { EventEmitter } from '../../utils/event-emitter.js';
 
@@ -35,7 +35,7 @@ export interface TUIState {
   /** Current view mode */
   view: 'list' | 'details' | 'fix' | 'chain';
   /** Selected component for details */
-  selectedComponent?: ComponentStats;
+  selectedComponent?: ComponentStats | undefined;
   /** Whether overlay is enabled on target page */
   overlayEnabled: boolean;
 }
@@ -159,14 +159,14 @@ export class TUI extends EventEmitter<TUIEvents> {
     // Actions
     this.keys.bind('enter', () => this.handleSelect());
     this.keys.bind('escape', () => this.handleBack());
-    this.keys.bind('q', () => this.emit('quit', undefined));
-    this.keys.bind('ctrl+c', () => this.emit('quit', undefined));
-    this.keys.bind('p', () => this.emit('togglePause', undefined));
-    this.keys.bind('r', () => this.emit('generateReport', undefined));
-    this.keys.bind('s', () => this.emit('openSettings', undefined));
+    this.keys.bind('q', () => { this.emit('quit', undefined); });
+    this.keys.bind('ctrl+c', () => { this.emit('quit', undefined); });
+    this.keys.bind('p', () => { this.emit('togglePause', undefined); });
+    this.keys.bind('r', () => { this.emit('generateReport', undefined); });
+    this.keys.bind('s', () => { this.emit('openSettings', undefined); });
     this.keys.bind('f', () => this.showFixSuggestions());
     this.keys.bind('c', () => this.showRenderChain());
-    this.keys.bind('o', () => this.emit('toggleOverlay', undefined));
+    this.keys.bind('o', () => { this.emit('toggleOverlay', undefined); });
   }
 
   /**

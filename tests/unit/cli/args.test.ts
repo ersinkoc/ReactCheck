@@ -270,9 +270,11 @@ describe('CLI Argument Parser', () => {
         expect(result.target).toBe('localhost:3000');
       });
 
-      it('should handle unknown flags', () => {
+      it('should record unknown flags and reject them in validateArgs', () => {
         const result = parseArgs(['--unknown-flag', 'localhost:3000']);
-        expect(result.flags.get('unknown-flag')).toBe(true);
+        expect(result.flags.has('unknown-flag')).toBe(false);
+        expect(result.unknown).toEqual(['--unknown-flag']);
+        expect(validateArgs(result)).toContain('Unknown option: --unknown-flag');
       });
 
       it('should handle flag without takesValue getting next arg as value', () => {
@@ -297,7 +299,6 @@ describe('CLI Argument Parser', () => {
       it('should handle sparse array with undefined', () => {
         // Create an array with holes - this tests line 179-182
         const sparseArray = ['localhost:3000'];
-        // @ts-expect-error - testing edge case
         sparseArray[5] = '--report';
         const result = parseArgs(sparseArray);
         expect(result.target).toBe('localhost:3000');
@@ -447,13 +448,13 @@ describe('CLI Argument Parser', () => {
     it('should validate port range (too low)', () => {
       const args = parseArgs(['--port', '0', 'localhost:3000']);
       const errors = validateArgs(args);
-      expect(errors.some(e => e.includes('Invalid port'))).toBe(true);
+      expect(errors.some(e => e.includes('Invalid value for --port'))).toBe(true);
     });
 
     it('should validate port range (too high)', () => {
       const args = parseArgs(['--port', '70000', 'localhost:3000']);
       const errors = validateArgs(args);
-      expect(errors.some(e => e.includes('Invalid port'))).toBe(true);
+      expect(errors.some(e => e.includes('Invalid value for --port'))).toBe(true);
     });
 
     it('should accept valid port', () => {

@@ -14,7 +14,11 @@ export default defineConfig([
     dts: true,
     clean: true,
     sourcemap: true,
-    splitting: false,
+    // Shared code lives in chunks so every subpath entry sees the same classes
+    // (instanceof / module state work across '@oxog/react-check' and '/scanner')
+    splitting: true,
+    // Provides import.meta.url in the CJS build (used to locate browser-inject.global.js)
+    shims: true,
     treeshake: true,
     minify: false,
     external: ['puppeteer'],

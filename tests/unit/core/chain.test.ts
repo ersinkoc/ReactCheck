@@ -13,7 +13,7 @@ describe('ChainAnalyzer', () => {
     analyzer = new ChainAnalyzer({ windowSize: 100, minChainDepth: 2 });
   });
 
-  const createRender = (overrides: Partial<RenderInfo> = {}): RenderInfo => ({
+  const createRender = (overrides: Partial<RenderInfo> & { contextTriggered?: boolean } = {}): RenderInfo => ({
     componentName: 'TestComponent',
     renderCount: 1,
     renderTime: 5,
@@ -79,8 +79,9 @@ describe('ChainAnalyzer', () => {
 
       // Chain should be detected
       expect(chainListener).toHaveBeenCalled();
-      if (chainListener.mock.calls.length > 0) {
-        const chain = chainListener.mock.calls[0][0];
+      expect(chainListener).toHaveBeenCalled();
+      {
+        const chain = chainListener.mock.calls[0]![0];
         expect(chain.depth).toBeGreaterThanOrEqual(2);
       }
     });
@@ -279,8 +280,9 @@ describe('ChainAnalyzer', () => {
 
       await new Promise((resolve) => setTimeout(resolve, 50));
 
-      if (chainListener.mock.calls.length > 0) {
-        const chain = chainListener.mock.calls[0][0];
+      expect(chainListener).toHaveBeenCalled();
+      {
+        const chain = chainListener.mock.calls[0]![0];
         expect(chain.rootCause).toBe('Parent');
       }
     });
@@ -311,8 +313,9 @@ describe('ChainAnalyzer', () => {
 
       await new Promise((resolve) => setTimeout(resolve, 50));
 
-      if (chainListener.mock.calls.length > 0) {
-        const chain = chainListener.mock.calls[0][0];
+      expect(chainListener).toHaveBeenCalled();
+      {
+        const chain = chainListener.mock.calls[0]![0];
         expect(chain.trigger).toContain('setState');
       }
     });
@@ -343,8 +346,9 @@ describe('ChainAnalyzer', () => {
 
       await new Promise((resolve) => setTimeout(resolve, 50));
 
-      if (chainListener.mock.calls.length > 0) {
-        const chain = chainListener.mock.calls[0][0];
+      expect(chainListener).toHaveBeenCalled();
+      {
+        const chain = chainListener.mock.calls[0]![0];
         expect(chain.trigger).toContain('Props changed');
       }
     });
@@ -376,8 +380,9 @@ describe('ChainAnalyzer', () => {
 
       await new Promise((resolve) => setTimeout(resolve, 50));
 
-      if (chainListener.mock.calls.length > 0) {
-        const chain = chainListener.mock.calls[0][0];
+      expect(chainListener).toHaveBeenCalled();
+      {
+        const chain = chainListener.mock.calls[0]![0];
         expect(chain.trigger).toContain('mount');
       }
     });
@@ -522,11 +527,23 @@ describe('ChainAnalyzer', () => {
 
       await new Promise((resolve) => setTimeout(resolve, 50));
 
-      // Should still detect something
-      if (chainListener.mock.calls.length > 0) {
-        const chain = chainListener.mock.calls[0][0];
-        expect(chain.chain.length).toBeGreaterThanOrEqual(2);
-      }
+      // The parent link is broken (NonRenderingParent did not render), so no
+      // cascade can be attributed through it
+      expect(chainListener).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('window boundaries', () => {
+    it('groups renders 1ms apart even when they straddle a 16ms boundary (regression: fixed buckets)', () => {
+      const analyzer = new ChainAnalyzer();
+      const chainListener = vi.fn();
+      analyzer.on('chain', chainListener);
+      analyzer.setParent('Child', 'Parent');
+      const boundary = 16 * 1_000_000 - 1; // last ms of a bucket
+      analyzer.addRender(createRender({ componentName: 'Parent', timestamp: boundary, changedState: ['x'] }));
+      analyzer.addRender(createRender({ componentName: 'Child', timestamp: boundary + 1 }), 'Parent');
+      expect(chainListener).toHaveBeenCalled();
+      expect(chainListener.mock.calls[0]![0].chain).toEqual(['Parent', 'Child']);
     });
   });
 
@@ -553,8 +570,9 @@ describe('ChainAnalyzer', () => {
 
       await new Promise((resolve) => setTimeout(resolve, 50));
 
-      if (chainListener.mock.calls.length > 0) {
-        const chain = chainListener.mock.calls[0][0];
+      expect(chainListener).toHaveBeenCalled();
+      {
+        const chain = chainListener.mock.calls[0]![0];
         // Should have a trigger string
         expect(chain.trigger).toBeDefined();
         expect(typeof chain.trigger).toBe('string');
@@ -584,8 +602,9 @@ describe('ChainAnalyzer', () => {
 
       await new Promise((resolve) => setTimeout(resolve, 50));
 
-      if (chainListener.mock.calls.length > 0) {
-        const chain = chainListener.mock.calls[0][0];
+      expect(chainListener).toHaveBeenCalled();
+      {
+        const chain = chainListener.mock.calls[0]![0];
         expect(chain.trigger).toContain('Context');
       }
     });
@@ -614,8 +633,9 @@ describe('ChainAnalyzer', () => {
 
       await new Promise((resolve) => setTimeout(resolve, 50));
 
-      if (chainListener.mock.calls.length > 0) {
-        const chain = chainListener.mock.calls[0][0];
+      expect(chainListener).toHaveBeenCalled();
+      {
+        const chain = chainListener.mock.calls[0]![0];
         // When no specific trigger is identified, it should still have a trigger string
         expect(chain.trigger).toBeDefined();
         expect(typeof chain.trigger).toBe('string');
@@ -643,8 +663,9 @@ describe('ChainAnalyzer', () => {
 
       await new Promise((resolve) => setTimeout(resolve, 50));
 
-      if (chainListener.mock.calls.length > 0) {
-        const chain = chainListener.mock.calls[0][0];
+      expect(chainListener).toHaveBeenCalled();
+      {
+        const chain = chainListener.mock.calls[0]![0];
         expect(chain.trigger).toContain('Props changed');
         expect(chain.trigger).toContain('...');
       }
@@ -673,8 +694,9 @@ describe('ChainAnalyzer', () => {
       await new Promise((resolve) => setTimeout(resolve, 100));
 
       expect(chainListener).toHaveBeenCalled();
-      if (chainListener.mock.calls.length > 0) {
-        const chain = chainListener.mock.calls[0][0];
+      expect(chainListener).toHaveBeenCalled();
+      {
+        const chain = chainListener.mock.calls[0]![0];
         expect(chain.chain.length).toBeGreaterThanOrEqual(2);
       }
     });

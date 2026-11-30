@@ -10,11 +10,14 @@ import type {
   ScannerConfig,
   ComponentStats,
   FixSuggestion,
+  RuleLevel,
+  RuleOptions,
 } from '../types.js';
 import { EventEmitter } from '../utils/event-emitter.js';
 import { StatsCollector } from './stats.js';
 import { ChainAnalyzer } from './chain.js';
 import { FixSuggester } from './fix.js';
+import { matchComponentPattern } from '../utils/pattern.js';
 
 /**
  * Events emitted by Scanner
@@ -40,6 +43,22 @@ export interface ScannerEvents {
   reset: void;
   /** Emitted when severity changes for a component */
   severityChange: { component: string; from: string; to: string };
+}
+
+/**
+ * Normalise rule settings (`'warn'` or `['warn', {...}]`) to plain levels
+ * @param rules - Rule options
+ * @returns Rule levels by id
+ */
+function toRuleLevels(rules: RuleOptions): Record<string, RuleLevel> {
+  const levels: Record<string, RuleLevel> = {};
+  for (const [id, setting] of Object.entries(rules)) {
+    const level = Array.isArray(setting) ? setting[0] : setting;
+    if (level === 'off' || level === 'warn' || level === 'error') {
+      levels[id] = level;
+    }
+  }
+  return levels;
 }
 
 /**
@@ -102,6 +121,8 @@ export class Scanner extends EventEmitter<ScannerEvents> {
     options: {
       config?: Partial<ScannerConfig>;
       thresholds?: Partial<ThresholdOptions>;
+      /** Fix-suggestion rule levels by rule id (`off` disables a rule) */
+      rules?: RuleOptions;
     } = {}
   ) {
     super();
@@ -112,7 +133,7 @@ export class Scanner extends EventEmitter<ScannerEvents> {
     // Initialize sub-modules
     this.stats = new StatsCollector(thresholds);
     this.chainAnalyzer = new ChainAnalyzer();
-    this.fixSuggester = new FixSuggester();
+    this.fixSuggester = new FixSuggester(options.rules ? { rules: toRuleLevels(options.rules) } : {});
 
     // Wire up event forwarding
     this.setupEventForwarding();
@@ -205,6 +226,7 @@ export class Scanner extends EventEmitter<ScannerEvents> {
    */
   addRender(render: RenderInfo, parent?: string): void {
     if (!this.running) return;
+    if (!this.isComponentIncluded(render.componentName)) return;
 
     // Add to batch
     this.renderBatch.push(render);
@@ -218,18 +240,54 @@ export class Scanner extends EventEmitter<ScannerEvents> {
     // Emit render event
     this.emit('render', render);
 
-    // Update frame count for FPS
-    this.frameCount++;
-
     // Schedule batch processing
     this.scheduleBatchProcessing();
   }
 
   /**
-   * Record a frame for FPS calculation
+   * Check a component name against the configured include/exclude patterns
+   * @param name - Component name
+   * @returns true if renders of this component should be tracked
+   */
+  isComponentIncluded(name: string): boolean {
+    const { include, exclude } = this.config;
+    if (include && include.length > 0 && !include.some((p) => matchComponentPattern(name, p))) {
+      return false;
+    }
+    if (exclude && exclude.length > 0 && exclude.some((p) => matchComponentPattern(name, p))) {
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * Record a painted frame for FPS calculation (the scanner derives FPS from
+   * frames recorded during each one-second window)
    */
   recordFrame(): void {
     this.frameCount++;
+  }
+
+  /**
+   * Record an FPS sample measured elsewhere (e.g. by requestAnimationFrame in
+   * the browser)
+   * @param fps - Frames per second
+   */
+  recordFps(fps: number): void {
+    if (!this.running || !Number.isFinite(fps) || fps < 0) return;
+    this.lastFps = Math.round(fps);
+    this.stats.addFpsSample(this.lastFps);
+    if (this.lastFps < this.getFpsThreshold()) {
+      this.emit('fps-drop', this.lastFps);
+    }
+  }
+
+  /**
+   * FPS threshold below which `fps-drop` is emitted
+   * @returns Threshold
+   */
+  private getFpsThreshold(): number {
+    return this.stats.getThresholds().fps ?? this.config.fpsThreshold;
   }
 
   /**
@@ -244,6 +302,8 @@ export class Scanner extends EventEmitter<ScannerEvents> {
       this.batchTimeout = setTimeout(() => {
         this.flushBatch();
       }, this.batchDelay);
+      const timer = this.batchTimeout as unknown as { unref?: () => void };
+      timer.unref?.();
     }
   }
 
@@ -299,20 +359,19 @@ export class Scanner extends EventEmitter<ScannerEvents> {
     this.fpsInterval = setInterval(() => {
       const now = Date.now();
       const elapsed = now - this.lastFpsUpdate;
-
-      if (elapsed > 0) {
-        this.lastFps = Math.round((this.frameCount * 1000) / elapsed);
-        this.stats.addFpsSample(this.lastFps);
-
-        // Check for FPS drop
-        if (this.lastFps < this.config.fpsThreshold) {
-          this.emit('fps-drop', this.lastFps);
-        }
-      }
+      const frames = this.frameCount;
 
       this.frameCount = 0;
       this.lastFpsUpdate = now;
+
+      // Only frames explicitly recorded via recordFrame() count; renders are not frames.
+      if (elapsed > 0 && frames > 0) {
+        this.recordFps((frames * 1000) / elapsed);
+      }
     }, 1000);
+    // Never keep a Node.js process alive just for FPS sampling
+    const interval = this.fpsInterval as unknown as { unref?: () => void };
+    interval.unref?.();
   }
 
   /**

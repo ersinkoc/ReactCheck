@@ -6,7 +6,7 @@
 
 A zero-dependency React performance scanner that detects unnecessary re-renders, analyzes render chains, and provides actionable fix suggestions.
 
-**[Documentation](https://reactcheck.oxog.dev)** | **[npm](https://www.npmjs.com/package/@oxog/react-check)** | **[GitHub](https://github.com/ersinkoc/react-check)**
+**[Documentation](https://reactcheck.oxog.dev)** | **[npm](https://www.npmjs.com/package/@oxog/react-check)** | **[GitHub](https://github.com/ersinkoc/ReactCheck)**
 
 ## Features
 
@@ -23,14 +23,25 @@ A zero-dependency React performance scanner that detects unnecessary re-renders,
 ## Installation
 
 ```bash
-npm install @oxog/react-check
+npm install --save-dev @oxog/react-check
 ```
 
-For CLI usage with browser automation:
+Scanning a URL launches Chrome through [Puppeteer](https://pptr.dev), an optional peer dependency:
 
 ```bash
-npm install @oxog/react-check puppeteer
+npm install --save-dev @oxog/react-check puppeteer
 ```
+
+- Node.js 18 or newer. The package ships ESM and CommonJS builds with TypeScript types.
+- React is **not** a dependency: ReactCheck observes the page through the React DevTools
+  global hook, so it works with React 16.8+ development and production builds (verified with
+  React 18). There is no static source analysis; nothing in your project is parsed.
+- When Puppeteer is missing, the CLI offers to install it only in an interactive terminal.
+  In CI (`CI` set), without a TTY, or with `REACTCHECK_NO_INSTALL=1` it exits with code 2
+  and tells you what to install instead.
+- Importing `@oxog/react-check` has no side effects and does not touch `window`, so it is safe
+  in Node.js scripts, SSR bundles and test runners. The browser part ships separately as
+  `dist/browser-inject.global.js` and is injected by the CLI.
 
 ## Quick Start
 
@@ -42,11 +53,11 @@ Scan a React application:
 npx react-check scan http://localhost:3000
 ```
 
-With options:
+With options (durations are in **seconds**):
 
 ```bash
 npx react-check scan http://localhost:3000 \
-  --duration 60000 \
+  --duration 60 \
   --output ./reports \
   --format html,json \
   --headless
@@ -64,7 +75,17 @@ WebUI + custom port:
 npx react-check scan http://localhost:3000 --webui --webui-port 8080
 ```
 
+In CI:
+
+```bash
+npx react-check http://localhost:3000 --silent --headless --duration 30 --format json --output ./reactcheck-reports
+```
+
 ### Programmatic Usage
+
+`Scanner` aggregates render events (`RenderInfo`) that you feed it, computes per-component
+statistics, severities, render chains and fix suggestions. The CLI and `quickScan()` feed it
+from the browser; you can also feed it yourself.
 
 ```typescript
 import { createScanner, generateHTMLReport } from '@oxog/react-check';
@@ -72,7 +93,7 @@ import { createScanner, generateHTMLReport } from '@oxog/react-check';
 // Create a scanner instance
 const scanner = createScanner({
   thresholds: { critical: 50, warning: 20 },
-  include: ['MyComponent*'],
+  include: ['MyComponent*'], // glob patterns: * and ?
   exclude: ['DebugPanel'],
 });
 
@@ -81,15 +102,23 @@ scanner.on('render', (info) => {
   console.log(`${info.componentName} rendered in ${info.renderTime}ms`);
 });
 
-// Start scanning
 scanner.start();
+scanner.addRender({
+  componentName: 'MyComponentList',
+  renderCount: 1,
+  renderTime: 2.4,
+  phase: 'update',
+  necessary: false,
+  timestamp: Date.now(),
+});
+scanner.stop();
 
-// Later: get report and generate HTML
-const report = scanner.getReport();
-const html = generateHTMLReport(report);
+console.log(scanner.getSnapshot()); // per-component stats, sorted by severity
 ```
 
 ### Quick Scan API
+
+Requires Puppeteer and Chrome. `duration` is in milliseconds here.
 
 ```typescript
 import { quickScan } from '@oxog/react-check';
@@ -104,28 +133,67 @@ const report = await quickScan('http://localhost:3000', {
 console.log(`Found ${report.summary.criticalIssues} critical issues`);
 ```
 
+`quickScan` throws a `ReactCheckError` with code `BROWSER_LAUNCH_FAILED` when Puppeteer or
+the page is unavailable and `REACT_NOT_FOUND` when no React render was observed.
+
 ## CLI Commands
 
-### `scan <url>`
+### `scan <url>` (default command)
 
-Scan a React application for performance issues.
+Scan a React application for performance issues. `react-check <url>` is the same as
+`react-check scan <url>`; without a URL in an interactive terminal a setup wizard starts.
 
 ```bash
 react-check scan <url> [options]
 
-Options:
-  -d, --duration <ms>     Scan duration in milliseconds (default: 30000)
-  -o, --output <dir>      Output directory for reports
-  -f, --format <formats>  Report formats: html,json,md (default: html,json)
-  -t, --threshold <n>     Render count threshold for warnings (default: 20)
-  -c, --critical <n>      Render count threshold for critical (default: 50)
-  --headless              Run browser in headless mode
-  --include <patterns>    Component patterns to include
-  --exclude <patterns>    Component patterns to exclude
-  --no-tui                Disable TUI, use simple output
-  -W, --webui             Enable WebUI dashboard
-  --webui-port <port>     WebUI dashboard port (default: 3199)
+General:
+  -h, --help                     Show help message
+  -v, --version                  Show version number
+  --verbose                      Include detailed output
+  -c, --config <path>            Config file path
+
+Mode:
+  -P, --proxy                    Start a proxy on <port + 1> that injects ReactCheck into any browser
+  -t, --tui                      Terminal UI only (no browser)
+  -s, --silent                   No TUI (for CI/CD)
+  --headless                     Run browser in headless mode
+  -w, --watch                    Keep scanning until quit
+  -W, --webui                    Enable WebUI dashboard
+  --webui-port <port>            WebUI dashboard port (default: 3199)
+
+Report:
+  -r, --report                   Generate reports (implied by --format / --output)
+  -f, --format <formats>         html, json, md, all or a comma-separated list (default: all)
+  -o, --output <dir>             Report output directory (default: ./reactcheck-reports)
+  --fix                          Show fix suggestions
+
+Thresholds:
+  --threshold-critical <n>       Render count for critical (default: 50)
+  --threshold-warning <n>        Render count for warning (default: 20)
+  --fps-threshold <n>            FPS drop threshold (default: 30)
+
+Network:
+  -p, --port <port>              WebSocket server port (default: 3099)
+  -d, --duration <seconds>       Stop after this many seconds (otherwise Ctrl+C / q)
 ```
+
+Unknown options are rejected. Options given on the command line override the config file,
+which overrides the defaults.
+
+#### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Scan finished without critical issues |
+| `1` | Scan finished and found critical issues |
+| `2` | Invalid usage, or the scan could not run (browser, port or page problems) |
+
+#### Proxy mode
+
+`react-check <url> --proxy` starts a proxy on `--port + 1` (default 3100). Open
+`http://localhost:3100/<path>` in any browser; the proxy injects ReactCheck into every HTML
+page. Alternatively add `<script src="http://localhost:3100/__reactcheck__/scanner.js"></script>`
+to your page before React loads.
 
 ### `report <input>`
 
@@ -137,7 +205,8 @@ react-check report scan-results.json --format html,md --output ./reports
 
 ### `detect [path]`
 
-Detect the React framework in use.
+Detect the React framework of a project (path to a directory or a `package.json`; `--json`
+prints machine-readable output).
 
 ```bash
 react-check detect ./my-react-app
@@ -252,25 +321,35 @@ GitHub-friendly Markdown report suitable for issue tracking or documentation.
 
 ## Configuration
 
-### Scanner Options
+ReactCheck looks for `reactcheck.config.{js,mjs,cjs,json}`, `.reactcheckrc`,
+`.reactcheckrc.js` or `.reactcheckrc.json` in the current directory and its parents
+(`react-check init` creates one).
 
 ```typescript
-interface ScannerConfig {
-  // Render count thresholds
+/** @type {import('@oxog/react-check').ReactCheckConfig} */
+export default {
+  // Component name patterns (* and ?)
+  include: [],
+  exclude: ['DebugPanel'],
   thresholds: {
-    warning: number;   // Default: 20
-    critical: number;  // Default: 50
-  };
-  // Component name patterns to include
-  include?: string[];
-  // Component name patterns to exclude
-  exclude?: string[];
-  // Enable render chain analysis
-  chainAnalysis?: boolean;
-  // Window size for render grouping (ms)
-  windowSize?: number;
-}
+    critical: 50, // render count for critical severity
+    warning: 20,  // render count for warning severity
+    fps: 30,      // FPS drop threshold
+  },
+  report: {
+    formats: ['html', 'json'],
+    output: './reactcheck-reports',
+  },
+  // Fix-suggestion rules: 'off' disables a rule
+  rules: {
+    'state-too-high': 'off',
+  },
+};
 ```
+
+Rule ids: `unnecessary-rerenders-memo`, `expensive-computation-memo`,
+`function-prop-stability`, `context-over-subscription`, `state-too-high`,
+`extract-heavy-child`.
 
 ### Fix Categories
 
@@ -344,18 +423,29 @@ formatRenderTime(ms);
 ### Manual Injection
 
 ```typescript
-import { BrowserScanner, Overlay } from '@oxog/react-check';
+import { installReactCheck } from '@oxog/react-check';
 
-const scanner = new BrowserScanner(window, config);
-const overlay = new Overlay(config);
+// Must run before React loads; connects to a CLI started with --proxy or a scan
+const injector = installReactCheck(window);
 
-scanner.on('render', (info) => {
-  overlay.update(info);
-});
-
-scanner.start();
-overlay.show();
+// Later: restores the React DevTools hook, removes the overlay, stops reconnecting
+injector?.destroy();
 ```
+
+Or use the scanner directly:
+
+```typescript
+import { BrowserScanner } from '@oxog/react-check';
+
+const scanner = new BrowserScanner({ exclude: ['DevTools*'] }, window);
+scanner.on('render', ({ render, element }) => {
+  console.log(render.componentName, render.necessary ? '' : '(unnecessary)', element);
+});
+scanner.start(); // hooks into React; stop() unhooks
+```
+
+Only components that actually rendered in a commit are reported; React.memo bail-outs and
+untouched subtrees are not counted.
 
 ### Proxy Server
 
@@ -370,7 +460,7 @@ const proxy = new ProxyServer({
 });
 
 await wsServer.start();
-await proxy.start();
+await proxy.start(); // serves the bundled browser script at /__reactcheck__/scanner.js
 
 // Open http://localhost:8080 in browser
 ```
@@ -398,6 +488,8 @@ src/
 │   ├── stats.ts    # Statistics collector
 │   └── fiber.ts    # React fiber utilities
 ├── browser/        # Browser-side modules
+│   ├── injector.ts # Page injector (side-effect free)
+│   ├── inject.ts   # IIFE entry -> dist/browser-inject.global.js
 │   ├── scanner.ts  # Browser scanner
 │   └── overlay.ts  # Visual overlay
 ├── server/         # Node.js server modules

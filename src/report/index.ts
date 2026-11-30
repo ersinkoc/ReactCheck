@@ -33,7 +33,7 @@ export function generateReport(report: SessionReport, format: ReportFormat): str
     case 'md':
       return generateMarkdownReport(report);
     default:
-      throw new Error(`Unknown report format: ${format}`);
+      throw new Error(`Unknown report format: ${String(format)}`);
   }
 }
 

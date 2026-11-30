@@ -2,7 +2,7 @@
  * Tests for Logger
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Logger, LogLevel, parseLogLevel, logger } from '../../../src/utils/logger.js';
 
 describe('Logger', () => {
@@ -257,6 +257,16 @@ describe('Logger', () => {
       const data = [{ name: 'Alice', age: 30, city: 'NYC' }];
       log.table(data, ['name', 'age']);
       expect(mockOutput.log).toHaveBeenCalled();
+    });
+
+    it('should render object cells as JSON instead of [object Object]', () => {
+      const log = new Logger({ output: mockOutput });
+      const circular: Record<string, unknown> = {};
+      circular['self'] = circular;
+      log.table([{ name: 'x', meta: { a: 1 }, empty: null, loop: circular }]);
+      const out = mockOutput.log.mock.calls.map((c: unknown[]) => String(c[0])).join('\n');
+      expect(out).toContain('{"a":1}');
+      expect(out).toContain('[object Object]'); // only for the circular value
     });
 
     it('should not log when level is SILENT', () => {

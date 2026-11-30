@@ -9,7 +9,8 @@
 export type EventListener<T = unknown> = (data: T) => void;
 
 /**
- * Event map type for typed events
+ * Event map type for typed events. Any object type (including a plain
+ * `interface` without an index signature) can be used as the event map.
  */
 export type EventMap = { [key: string]: unknown };
 
@@ -17,7 +18,7 @@ export type EventMap = { [key: string]: unknown };
  * A lightweight, typed EventEmitter implementation
  * @typeParam T - Event map defining event names and their data types
  */
-export class EventEmitter<T extends EventMap = EventMap> {
+export class EventEmitter<T extends object = EventMap> {
   /** Map of event names to their listeners */
   private _listeners: Map<keyof T, Set<EventListener<unknown>>> = new Map();
 

@@ -91,6 +91,8 @@ export {
   // Logger
   Logger,
   LogLevel,
+  // Pattern matching
+  matchComponentPattern,
 } from './utils/index.js';
 
 // Re-export server modules (Node.js only)
@@ -101,6 +103,7 @@ export {
   ProxyServer,
   BrowserLauncher,
   isPuppeteerAvailable,
+  loadInjectionScript,
   type WebSocketServerEvents,
   type ProxyServerEvents,
   type ProxyOptions,
@@ -113,12 +116,13 @@ export {
   BrowserScanner,
   Overlay,
   ReactCheckInjector,
+  installReactCheck,
   type BrowserScannerEvents,
   type OverlayConfig,
 } from './browser/index.js';
 
 // Package version
-export const VERSION = '1.0.0';
+export { VERSION } from './version.js';
 
 /**
  * Create a new ReactCheck scanner instance with default options
@@ -139,13 +143,22 @@ export const VERSION = '1.0.0';
  * ```
  */
 export function createScanner(options: {
-  thresholds?: { critical?: number; warning?: number };
+  thresholds?: { critical?: number; warning?: number; fps?: number };
+  /** Only track components matching one of these glob patterns */
+  include?: string[];
+  /** Ignore components matching one of these glob patterns */
+  exclude?: string[];
 } = {}): Scanner {
+  const config: Partial<ScannerConfig> = {};
+  if (options.include) config.include = options.include;
+  if (options.exclude) config.exclude = options.exclude;
   return new Scanner({
     thresholds: {
       critical: options.thresholds?.critical ?? 50,
       warning: options.thresholds?.warning ?? 20,
+      ...(options.thresholds?.fps !== undefined ? { fps: options.thresholds.fps } : {}),
     },
+    config,
   });
 }
 
@@ -177,97 +190,9 @@ export function createReportGenerator(options: {
   });
 }
 
-/**
- * Quick scan a URL and generate a report
- *
- * @example
- * ```typescript
- * import { quickScan } from '@oxog/react-check';
- *
- * const report = await quickScan('http://localhost:3000', {
- *   duration: 30000,
- *   headless: true,
- * });
- *
- * console.log(`Found ${report.summary.criticalIssues} critical issues`);
- * ```
- */
-export async function quickScan(
-  url: string,
-  options: {
-    duration?: number;
-    headless?: boolean;
-    output?: string;
-    formats?: Array<'html' | 'json' | 'md'>;
-  } = {}
-): Promise<SessionReport> {
-  const { BrowserLauncher, isPuppeteerAvailable } = await import('./server/browser.js');
+export { quickScan, type QuickScanOptions } from './quick-scan.js';
 
-  const puppeteerAvailable = await isPuppeteerAvailable();
-  if (!puppeteerAvailable) {
-    throw new ReactCheckError(
-      ErrorCode.BROWSER_LAUNCH_FAILED,
-      'Puppeteer is required for quickScan. Install it with: npm install puppeteer'
-    );
-  }
-
-  const launcher = new BrowserLauncher({
-    url,
-    headless: options.headless ?? true,
-  });
-
-  const duration = options.duration ?? 30000;
-
-  // Launch browser and navigate to URL
-  await launcher.launch();
-
-  // Wait for duration
-  await new Promise((resolve) => setTimeout(resolve, duration));
-
-  // Get page and results
-  const page = launcher.getPage();
-  if (!page) {
-    throw new ReactCheckError(
-      ErrorCode.BROWSER_LAUNCH_FAILED,
-      'Failed to get browser page'
-    );
-  }
-
-  // Get results from page
-  const results = await page.evaluate(() => {
-    const win = window as unknown as { __REACTCHECK_SCANNER__?: { getReport: () => unknown } };
-    return win.__REACTCHECK_SCANNER__?.getReport();
-  }) as SessionReport | undefined;
-
-  // Close browser
-  await launcher.close();
-
-  if (!results) {
-    throw new ReactCheckError(
-      ErrorCode.REACT_NOT_FOUND,
-      'Could not get scan results. Make sure React is running on the page.'
-    );
-  }
-
-  // Save reports if output specified
-  if (options.output && options.formats) {
-    const generator = createReportGenerator({
-      formats: options.formats,
-      output: options.output,
-    });
-    await generator.saveAll(results);
-  } else if (options.output) {
-    const generator = createReportGenerator({
-      output: options.output,
-    });
-    await generator.saveAll(results);
-  }
-
-  return results;
-}
-
-// Import types needed for quickScan
-import type { SessionReport } from './types.js';
-import { ReactCheckError, ErrorCode } from './types.js';
+// Imports used by the factory helpers above
+import type { ScannerConfig } from './types.js';
 import { Scanner } from './core/scanner.js';
 import { ReportGenerator } from './report/index.js';

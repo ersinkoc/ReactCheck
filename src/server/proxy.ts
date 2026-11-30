@@ -15,8 +15,44 @@ import { request as httpsRequest } from 'node:https';
 import { URL } from 'node:url';
 import { EventEmitter } from '../utils/event-emitter.js';
 import { Logger, LogLevel } from '../utils/logger.js';
+import { loadInjectionScript } from './inject-script.js';
 
-const logger = new Logger({ prefix: 'proxy', level: LogLevel.DEBUG });
+const logger = new Logger({ prefix: 'proxy', level: LogLevel.INFO });
+
+/** Path under which the proxy serves the browser scanner script */
+export const SCANNER_SCRIPT_PATH = '/__reactcheck__/scanner.js';
+
+/**
+ * Insert the ReactCheck `<script>` tag into an HTML document. The tag is placed
+ * at the very beginning of `<head>` so that it runs before React loads and can
+ * install the DevTools hook. It references the script by URL (not inline) so
+ * that a `script-src 'self'` Content-Security-Policy still allows it.
+ * @param html - HTML document
+ * @returns HTML with the script tag inserted (unchanged if already present)
+ */
+export function injectScriptTag(html: string): string {
+  const tag = `<script src="${SCANNER_SCRIPT_PATH}"></script>`;
+  if (html.includes(tag)) return html;
+
+  const head = /<head(?:\s[^>]*)?>/i.exec(html);
+  if (head) {
+    const at = head.index + head[0].length;
+    return html.slice(0, at) + tag + html.slice(at);
+  }
+
+  const htmlTag = /<html(?:\s[^>]*)?>/i.exec(html);
+  if (htmlTag) {
+    const at = htmlTag.index + htmlTag[0].length;
+    return html.slice(0, at) + tag + html.slice(at);
+  }
+
+  const doctype = /^\s*<!doctype[^>]*>/i.exec(html);
+  if (doctype) {
+    return doctype[0] + tag + html.slice(doctype[0].length);
+  }
+
+  return tag + html;
+}
 
 /**
  * Proxy server events
@@ -63,8 +99,8 @@ export class ProxyServer extends EventEmitter<ProxyServerEvents> {
   /** Target URL parsed */
   private targetUrl: URL;
 
-  /** Injection script */
-  private injectionScript: string;
+  /** Injection script (loaded from the bundled browser script on start() when not provided) */
+  private injectionScript: string | null;
 
   /**
    * Create a new proxy server
@@ -75,8 +111,7 @@ export class ProxyServer extends EventEmitter<ProxyServerEvents> {
     this.options = options;
     this.targetUrl = new URL(options.target);
 
-    // Build injection script
-    this.injectionScript = options.injectionScript ?? this.buildInjectionScript();
+    this.injectionScript = options.injectionScript ?? null;
 
     // Create server
     this.server = createServer((req, res) => {
@@ -91,91 +126,6 @@ export class ProxyServer extends EventEmitter<ProxyServerEvents> {
     this.server.on('error', (error) => {
       this.emit('error', error);
     });
-  }
-
-  /**
-   * Build the injection script
-   * @returns Injection script string
-   */
-  private buildInjectionScript(): string {
-    const { wsPort } = this.options;
-
-    return `
-(function() {
-  if (window.__REACTCHECK_INJECTED__) return;
-  window.__REACTCHECK_INJECTED__ = true;
-  window.__REACTCHECK_PORT__ = ${wsPort};
-
-  // Load the main scanner script
-  const script = document.createElement('script');
-  script.src = '/__reactcheck__/scanner.js';
-  script.async = true;
-  document.head.appendChild(script);
-
-  // Fallback: Connect WebSocket directly if script fails to load
-  script.onerror = function() {
-    console.warn('[ReactCheck] Failed to load scanner script, using minimal mode');
-    connectWebSocket();
-  };
-
-  function connectWebSocket() {
-    const ws = new WebSocket('ws://localhost:${wsPort}');
-
-    ws.onopen = function() {
-      ws.send(JSON.stringify({
-        type: 'ready',
-        payload: { reactVersion: detectReactVersion() }
-      }));
-    };
-
-    ws.onmessage = function(event) {
-      try {
-        const msg = JSON.parse(event.data);
-        handleMessage(msg);
-      } catch (e) {}
-    };
-
-    ws.onerror = function(error) {
-      console.error('[ReactCheck] WebSocket error:', error);
-    };
-
-    ws.onclose = function() {
-      // Try to reconnect after 2 seconds
-      setTimeout(connectWebSocket, 2000);
-    };
-  }
-
-  function detectReactVersion() {
-    if (window.React && window.React.version) {
-      return window.React.version;
-    }
-    if (window.__REACT_DEVTOOLS_GLOBAL_HOOK__) {
-      const renderers = window.__REACT_DEVTOOLS_GLOBAL_HOOK__.renderers;
-      if (renderers && renderers.size > 0) {
-        const renderer = renderers.values().next().value;
-        if (renderer && renderer.version) {
-          return renderer.version;
-        }
-      }
-    }
-    return 'unknown';
-  }
-
-  function handleMessage(msg) {
-    switch (msg.type) {
-      case 'start':
-        console.log('[ReactCheck] Scanning started');
-        break;
-      case 'stop':
-        console.log('[ReactCheck] Scanning stopped');
-        break;
-      case 'config':
-        console.log('[ReactCheck] Config updated:', msg.payload);
-        break;
-    }
-  }
-})();
-`;
   }
 
   /**
@@ -207,14 +157,14 @@ export class ProxyServer extends EventEmitter<ProxyServerEvents> {
    * @param res - Server response
    */
   private handleReactCheckRoute(url: string, res: ServerResponse): void {
-    if (url === '/__reactcheck__/scanner.js') {
+    if (url === SCANNER_SCRIPT_PATH || url.startsWith(`${SCANNER_SCRIPT_PATH}?`)) {
       // Serve the browser scanner script
       res.writeHead(200, {
-        'Content-Type': 'application/javascript',
+        'Content-Type': 'application/javascript; charset=utf-8',
         'Cache-Control': 'no-cache',
+        'Access-Control-Allow-Origin': '*',
       });
-      // In production, this would serve the bundled browser-inject.js
-      res.end('// ReactCheck Scanner - loaded from proxy');
+      res.end(this.injectionScript ?? '');
       return;
     }
 
@@ -254,8 +204,9 @@ export class ProxyServer extends EventEmitter<ProxyServerEvents> {
       const proxyReq = requestFn(options, (proxyRes) => {
         const contentType = proxyRes.headers['content-type'] ?? '';
 
-        // Check if this is HTML
-        if (contentType.includes('text/html')) {
+        // Check if this is (uncompressed) HTML
+        const contentEncoding = String(proxyRes.headers['content-encoding'] ?? 'identity').toLowerCase();
+        if (contentType.includes('text/html') && (contentEncoding === 'identity' || contentEncoding === '')) {
           this.injectAndRespond(proxyRes, res, targetUrl.href);
           resolve();
           return;
@@ -297,25 +248,16 @@ export class ProxyServer extends EventEmitter<ProxyServerEvents> {
     proxyRes.on('end', () => {
       const body = Buffer.concat(chunks).toString('utf-8');
 
-      // Inject script before </body> or </head>
-      let injected: string;
-      const scriptTag = `<script>${this.injectionScript}</script>`;
-
-      if (body.includes('</body>')) {
-        injected = body.replace('</body>', `${scriptTag}</body>`);
-      } else if (body.includes('</head>')) {
-        injected = body.replace('</head>', `${scriptTag}</head>`);
-      } else {
-        // Append to end
-        injected = body + scriptTag;
-      }
+      const injected = injectScriptTag(body);
 
       this.emit('inject', { url });
 
       // Build response headers
       const headers: Record<string, string | number> = {};
       for (const [key, value] of Object.entries(proxyRes.headers)) {
-        if (key.toLowerCase() !== 'content-length' && value !== undefined) {
+        const lower = key.toLowerCase();
+        // The body is re-sent in one piece with a new length; chunked framing must not be forwarded
+        if (lower !== 'content-length' && lower !== 'transfer-encoding' && value !== undefined) {
           headers[key] = Array.isArray(value) ? value.join(', ') : value;
         }
       }
@@ -335,11 +277,20 @@ export class ProxyServer extends EventEmitter<ProxyServerEvents> {
   /**
    * Start the proxy server
    */
-  start(): Promise<void> {
+  async start(): Promise<void> {
+    if (this.injectionScript === null) {
+      this.injectionScript = await loadInjectionScript(this.options.wsPort);
+    }
+
     return new Promise((resolve, reject) => {
       this.server.once('error', reject);
       this.server.listen(this.options.port, () => {
         this.server.removeListener('error', reject);
+        // Resolve the real port when listening on port 0 (ephemeral)
+        const address = this.server.address();
+        if (address && typeof address === 'object') {
+          this.options.port = address.port;
+        }
         this.emit('listening', { port: this.options.port });
         logger.info(`Proxy server listening on http://localhost:${this.options.port}`);
         logger.info(`Proxying to ${this.options.target}`);

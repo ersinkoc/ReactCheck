@@ -28,7 +28,7 @@ describe('Framework Detection', () => {
 
   describe('detectFramework()', () => {
     it('should return null when no package.json found', async () => {
-      vi.mocked(fs.findUp).mockResolvedValue(undefined);
+      vi.mocked(fs.findUp).mockResolvedValue(null);
       const result = await detectFramework();
       expect(result).toBeNull();
     });
@@ -559,8 +559,7 @@ describe('Framework Detection', () => {
       expect(result?.features).toContain('app-router');
     });
 
-    it('should detect rsc feature when next dependency is present', async () => {
-      // RSC feature has deps: ['next'], so if next is in dependencies, rsc is detected
+    it('should not claim rsc when the next version is unknown', async () => {
       vi.mocked(fs.findUp).mockResolvedValue('/path/package.json');
       vi.mocked(fs.exists).mockResolvedValue(true);
       vi.mocked(fs.readJsonFile).mockResolvedValue({
@@ -569,8 +568,7 @@ describe('Framework Detection', () => {
 
       const result = await detectFramework();
       expect(result?.name).toBe('next');
-      // RSC is detected via deps check, not version check
-      expect(result?.features).toContain('rsc');
+      expect(result?.features).not.toContain('rsc');
     });
 
     it('should detect rsc for Next.js version 13 exactly', async () => {
@@ -585,8 +583,7 @@ describe('Framework Detection', () => {
       expect(result?.features).toContain('rsc');
     });
 
-    it('should detect rsc for Next.js version 12 (via deps)', async () => {
-      // RSC is detected because deps: ['next'] matches, not because of version
+    it('should NOT detect rsc for Next.js 12 (regression: 1.2.0 reported rsc for every Next.js version)', async () => {
       vi.mocked(fs.findUp).mockResolvedValue('/path/package.json');
       vi.mocked(fs.exists).mockResolvedValue(true);
       vi.mocked(fs.readJsonFile).mockResolvedValue({
@@ -595,8 +592,31 @@ describe('Framework Detection', () => {
 
       const result = await detectFramework();
       expect(result?.name).toBe('next');
-      // RSC is detected via deps check
-      expect(result?.features).toContain('rsc');
+      expect(result?.features).not.toContain('rsc');
+    });
+
+    it('should NOT detect rsc for ^9.5.0 (regression: digits were concatenated to 95)', async () => {
+      vi.mocked(fs.findUp).mockResolvedValue('/path/package.json');
+      vi.mocked(fs.exists).mockResolvedValue(false);
+      vi.mocked(fs.readJsonFile).mockResolvedValue({
+        dependencies: { next: '^9.5.0' },
+      });
+      vi.mocked(fs.exists).mockImplementation(async (path: string) => path === '/path/package.json');
+
+      const result = await detectFramework();
+      expect(result?.features).not.toContain('rsc');
+    });
+
+    it('should detect middleware.js when middleware.ts is absent (regression: Promise || Promise)', async () => {
+      vi.mocked(fs.findUp).mockResolvedValue('/path/package.json');
+      vi.mocked(fs.exists).mockImplementation(async (path: string) =>
+        path === '/path/package.json' || path === '/path/middleware.js');
+      vi.mocked(fs.readJsonFile).mockResolvedValue({
+        dependencies: { next: '14.0.0' },
+      });
+
+      const result = await detectFramework();
+      expect(result?.features).toContain('middleware');
     });
 
     it('should detect middleware feature when middleware.ts exists', async () => {
@@ -694,8 +714,7 @@ describe('Framework Detection', () => {
       expect(result?.features).toContain('graphql');
     });
 
-    it('should detect Gatsby v5 via deps check', async () => {
-      // v5 feature has deps: ['gatsby'], so detected via deps check
+    it('should NOT report Gatsby v5 for gatsby 4.25.0 (regression)', async () => {
       vi.mocked(fs.findUp).mockResolvedValue('/path/package.json');
       vi.mocked(fs.exists).mockResolvedValue(true);
       vi.mocked(fs.readJsonFile).mockResolvedValue({
@@ -704,7 +723,17 @@ describe('Framework Detection', () => {
 
       const result = await detectFramework();
       expect(result?.name).toBe('gatsby');
-      // v5 is detected because gatsby is in dependencies (deps check)
+      expect(result?.features).not.toContain('v5');
+    });
+
+    it('should report Gatsby v5 for ^5.12.0', async () => {
+      vi.mocked(fs.findUp).mockResolvedValue('/path/package.json');
+      vi.mocked(fs.exists).mockResolvedValue(true);
+      vi.mocked(fs.readJsonFile).mockResolvedValue({
+        dependencies: { gatsby: '^5.12.0' },
+      });
+
+      const result = await detectFramework();
       expect(result?.features).toContain('v5');
     });
 

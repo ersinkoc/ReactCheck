@@ -132,8 +132,8 @@ export function printExampleConfigs(): void {
     fps: 50
   },
   rules: {
-    'prefer-memo': 'error',
-    'no-inline-functions': 'error'
+    'unnecessary-rerenders-memo': 'error',
+    'function-prop-stability': 'error'
   }
 };`);
   // eslint-disable-next-line no-console

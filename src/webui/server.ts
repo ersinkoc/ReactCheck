@@ -203,7 +203,7 @@ export class WebUIServer extends EventEmitter<WebUIServerEvents> {
         this.handleHttpRequest(req, res);
       });
 
-      this.server.on('upgrade', (req, socket, head) => {
+      this.server.on('upgrade', (req, socket) => {
         this.handleUpgrade(req, socket as import('node:net').Socket);
       });
 
@@ -327,7 +327,7 @@ export class WebUIServer extends EventEmitter<WebUIServerEvents> {
   ): void {
     if (data.length < 2) return;
 
-    const opcode = data[0] & 0x0f;
+    const opcode = (data[0] ?? 0) & 0x0f;
 
     if (opcode === OPCODE.PING) {
       // Respond with pong

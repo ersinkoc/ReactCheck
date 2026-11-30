@@ -1,57 +1,35 @@
 /**
- * Tests for main index exports
- * Note: We import specific modules to avoid browser-only code that runs immediately
+ * Tests for main index exports.
+ *
+ * The package entry must be importable in plain Node.js (no `window`), e.g.
+ * from CLIs, SSR bundles and test runners. Version 1.2.0 crashed on import with
+ * "ReferenceError: window is not defined" because the browser injection IIFE
+ * was bundled into the entry; an earlier version of this test hid that by
+ * stubbing `global.window`.
  */
 
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
+import { readFileSync } from 'node:fs';
 
-// Mock window before any imports
-beforeAll(() => {
-  // @ts-expect-error - mocking for test
-  global.window = {
-    __REACTCHECK_INJECTED__: true,
-    location: {
-      href: 'http://localhost:3000',
-      origin: 'http://localhost:3000',
-    },
-    document: {
-      readyState: 'complete',
-      querySelector: () => null,
-      createElement: () => ({
-        style: {},
-        appendChild: () => {},
-        setAttribute: () => {},
-      }),
-      body: {
-        appendChild: () => {},
-      },
-      addEventListener: () => {},
-    },
-    addEventListener: () => {},
-    WebSocket: class MockWebSocket {
-      readyState = 0;
-      send() {}
-      close() {}
-    },
-  };
-});
-
-afterAll(() => {
-  // @ts-expect-error - cleanup mock
-  delete global.window;
-});
-
-// Dynamic import to ensure window mock is in place first
 let ReactCheck: typeof import('../../src/index.js');
 
 describe('ReactCheck Main Module', () => {
   beforeAll(async () => {
+    expect(typeof (globalThis as { window?: unknown }).window).toBe('undefined');
     ReactCheck = await import('../../src/index.js');
   });
 
+  it('does not install anything into a page or global scope on import', () => {
+    const g = globalThis as { window?: unknown; __REACTCHECK__?: unknown; __REACT_DEVTOOLS_GLOBAL_HOOK__?: unknown };
+    expect(g.window).toBeUndefined();
+    expect(g.__REACTCHECK__).toBeUndefined();
+    expect(g.__REACT_DEVTOOLS_GLOBAL_HOOK__).toBeUndefined();
+  });
+
   describe('exports', () => {
-    it('should export VERSION', () => {
-      expect(ReactCheck.VERSION).toBe('1.0.0');
+    it('should export VERSION equal to package.json version', () => {
+      const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string };
+      expect(ReactCheck.VERSION).toBe(pkg.version);
     });
 
     it('should export core classes', () => {

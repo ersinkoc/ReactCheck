@@ -166,7 +166,7 @@ function mergeConfig(
     report: {
       ...base.report,
       ...override.report,
-    } as Required<ReportOptions> & { enabled: boolean },
+    },
     rules: {
       ...base.rules,
       ...override.rules,
@@ -227,12 +227,9 @@ export function validateConfig(config: ReactCheckConfig): string[] {
   if (config.rules) {
     const validLevels = ['off', 'warn', 'error'];
     for (const [rule, level] of Object.entries(config.rules)) {
-      if (Array.isArray(level)) {
-        if (!validLevels.includes(level[0])) {
-          errors.push(`Invalid rule level for ${rule}: ${level[0]}`);
-        }
-      } else if (!validLevels.includes(level)) {
-        errors.push(`Invalid rule level for ${rule}: ${level}`);
+      const value: unknown = Array.isArray(level) ? (level as unknown[])[0] : level;
+      if (typeof value !== 'string' || !validLevels.includes(value)) {
+        errors.push(`Invalid rule level for ${rule}: ${String(value)}`);
       }
     }
   }
@@ -312,11 +309,14 @@ export default {
     output: '${DEFAULT_CONFIG.report.output}',
   },
 
-  // Custom rules (uncomment to enable)
+  // Fix-suggestion rules ('off' disables a rule's suggestions)
   rules: {
-    // 'no-inline-functions': 'warn',
-    // 'prefer-memo': 'error',
-    // 'context-size': ['warn', { maxConsumers: 10 }],
+    // 'unnecessary-rerenders-memo': 'warn',
+    // 'function-prop-stability': 'warn',
+    // 'expensive-computation-memo': 'warn',
+    // 'context-over-subscription': 'warn',
+    // 'state-too-high': 'off',
+    // 'extract-heavy-child': 'off',
   },
 };
 `;
@@ -334,12 +334,22 @@ export function configToOptions(config: Required<ReactCheckConfig>): {
   include: string[];
   exclude: string[];
 } {
+  const thresholds: ThresholdOptions = {
+    critical: config.thresholds.critical ?? DEFAULT_CONFIG.thresholds.critical ?? 50,
+    warning: config.thresholds.warning ?? DEFAULT_CONFIG.thresholds.warning ?? 20,
+    fps: config.thresholds.fps ?? DEFAULT_CONFIG.thresholds.fps ?? 30,
+  };
+  const report: ReportOptions & { enabled: boolean } = {
+    enabled: true,
+    formats: config.report.formats ?? DEFAULT_CONFIG.report.formats ?? ['html', 'json'],
+    output: config.report.output ?? DEFAULT_CONFIG.report.output ?? './reactcheck-reports',
+  };
+  if (config.report.includeSourceCode !== undefined) {
+    report.includeSourceCode = config.report.includeSourceCode;
+  }
   return {
-    thresholds: config.thresholds,
-    report: {
-      enabled: true,
-      ...config.report,
-    },
+    thresholds,
+    report,
     rules: config.rules,
     include: config.include,
     exclude: config.exclude,
