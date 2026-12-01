@@ -32,7 +32,15 @@ export interface OverlayConfig {
   showToolbar: boolean;
   /** Highlight duration in ms (0 = persistent until cleared) */
   highlightDuration: number;
+  /**
+   * Render-count thresholds used for the highlight colours and toolbar counts
+   * (same meaning as the scanner thresholds; default warning 20, critical 50)
+   */
+  thresholds?: { warning: number; critical: number };
 }
+
+/** Default overlay severity thresholds (match the scanner defaults) */
+const DEFAULT_OVERLAY_THRESHOLDS = { warning: 20, critical: 50 };
 
 /**
  * Default overlay configuration
@@ -1457,8 +1465,18 @@ export class Overlay {
    */
   private getSeverity(render: RenderInfo): Severity | 'healthy' | 'unnecessary' {
     if (!render.necessary) return 'unnecessary';
-    if (render.renderCount > 50) return 'critical';
-    if (render.renderCount > 20) return 'warning';
+    return this.severityForCount(render.renderCount);
+  }
+
+  /**
+   * Severity for a render count using the configured thresholds (a count at or
+   * above a threshold reaches that level, like the scanner's stats)
+   * @param count - Render count
+   */
+  private severityForCount(count: number): 'critical' | 'warning' | 'healthy' {
+    const { warning, critical } = this.config.thresholds ?? DEFAULT_OVERLAY_THRESHOLDS;
+    if (count >= critical) return 'critical';
+    if (count >= warning) return 'warning';
     return 'healthy';
   }
 
@@ -1492,8 +1510,9 @@ export class Overlay {
     let healthy = 0;
 
     for (const tracked of this.trackedComponents.values()) {
-      if (tracked.count > 50) critical++;
-      else if (tracked.count > 20) warning++;
+      const level = this.severityForCount(tracked.count);
+      if (level === 'critical') critical++;
+      else if (level === 'warning') warning++;
       else healthy++;
     }
 

@@ -5,6 +5,7 @@
 
 import { EventEmitter } from '../utils/event-emitter.js';
 import { Logger, LogLevel } from '../utils/logger.js';
+import { loadPuppeteer } from './puppeteer-loader.js';
 
 const logger = new Logger({ prefix: 'browser', level: LogLevel.INFO });
 
@@ -50,9 +51,53 @@ export interface BrowserEvents {
   closed: void;
 }
 
-// Puppeteer types (dynamic import)
+// Puppeteer types are used for the private fields only: the public declarations
+// must not import 'puppeteer', an optional peer dependency (TS2307 without it).
 type Browser = import('puppeteer').Browser;
 type Page = import('puppeteer').Page;
+type PuppeteerNode = import('puppeteer').PuppeteerNode;
+
+/**
+ * The commonly used part of Puppeteer's `Page`, typed structurally so that the
+ * package's types work without Puppeteer installed. For the full API pass
+ * Puppeteer's type: `launcher.getPage<import('puppeteer').Page>()`.
+ */
+export interface PuppeteerPageLike {
+  /** Navigate to a URL */
+  goto(url: string, options?: Record<string, unknown>): Promise<unknown>;
+  /** Click the first element matching a selector */
+  click(selector: string, options?: Record<string, unknown>): Promise<void>;
+  /** Type text into the element matching a selector */
+  type(selector: string, text: string, options?: Record<string, unknown>): Promise<void>;
+  /** Focus the element matching a selector */
+  focus(selector: string): Promise<void>;
+  /** Hover the element matching a selector */
+  hover(selector: string): Promise<void>;
+  /** Wait for an element matching a selector */
+  waitForSelector(selector: string, options?: Record<string, unknown>): Promise<unknown>;
+  /** Evaluate a function or expression in the page */
+  evaluate<T>(fn: string | (() => T)): Promise<T>;
+  /** Take a screenshot */
+  screenshot(options?: Record<string, unknown>): Promise<unknown>;
+  /** Reload the page */
+  reload(options?: Record<string, unknown>): Promise<unknown>;
+  /** Current URL */
+  url(): string;
+  /** Close the page */
+  close(): Promise<void>;
+}
+
+/**
+ * The commonly used part of Puppeteer's `Browser` (see {@link PuppeteerPageLike})
+ */
+export interface PuppeteerBrowserLike {
+  /** Whether the browser is still connected */
+  readonly connected: boolean;
+  /** Open a new page */
+  newPage(): Promise<PuppeteerPageLike>;
+  /** Close the browser */
+  close(): Promise<void>;
+}
 
 /**
  * Browser launcher wrapper around Puppeteer
@@ -101,8 +146,12 @@ export class BrowserLauncher extends EventEmitter<BrowserEvents> {
    */
   async launch(): Promise<void> {
     try {
-      // Dynamic import of Puppeteer
-      const puppeteer = await import('puppeteer');
+      // Puppeteer is an optional peer: resolve it next to the package or from
+      // the directory the CLI installs it into
+      const puppeteer = await loadPuppeteer() as PuppeteerNode | null;
+      if (!puppeteer) {
+        throw new Error('Puppeteer is not installed. Install it with: npm install puppeteer');
+      }
 
       // Build launch arguments
       const args = [
@@ -117,7 +166,7 @@ export class BrowserLauncher extends EventEmitter<BrowserEvents> {
       ];
 
       // Launch browser
-      this.browser = await puppeteer.default.launch({
+      this.browser = await puppeteer.launch({
         headless: this.options.headless,
         args,
         slowMo: this.options.slowMo,
@@ -309,19 +358,21 @@ export class BrowserLauncher extends EventEmitter<BrowserEvents> {
   }
 
   /**
-   * Get the page instance (for advanced usage)
+   * Get the page instance (for advanced usage). The return type is a
+   * structural subset of Puppeteer's `Page`; pass the real type for the full
+   * API: `getPage<import('puppeteer').Page>()`.
    * @returns Puppeteer page or null
    */
-  getPage(): Page | null {
-    return this.page;
+  getPage<TPage = PuppeteerPageLike>(): TPage | null {
+    return this.page as TPage | null;
   }
 
   /**
-   * Get the browser instance (for advanced usage)
+   * Get the browser instance (for advanced usage); see {@link getPage}
    * @returns Puppeteer browser or null
    */
-  getBrowser(): Browser | null {
-    return this.browser;
+  getBrowser<TBrowser = PuppeteerBrowserLike>(): TBrowser | null {
+    return this.browser as TBrowser | null;
   }
 }
 
@@ -330,10 +381,5 @@ export class BrowserLauncher extends EventEmitter<BrowserEvents> {
  * @returns true if Puppeteer can be imported
  */
 export async function isPuppeteerAvailable(): Promise<boolean> {
-  try {
-    await import('puppeteer');
-    return true;
-  } catch {
-    return false;
-  }
+  return (await loadPuppeteer()) !== null;
 }

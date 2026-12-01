@@ -341,7 +341,7 @@ export function APIPage() {
 
               <div className="mt-4 p-4 rounded-lg bg-warning/10 border border-warning/20">
                 <p className="text-sm">
-                  <strong className="text-warning">Note:</strong> ESM and CommonJS builds with TypeScript types; importing the package has no side effects, so it is safe in Node.js, SSR and test runners. <code className="px-1 bg-card rounded">puppeteer</code> is an optional peer dependency, needed by <code className="px-1 bg-card rounded">quickScan()</code> and <code className="px-1 bg-card rounded">BrowserLauncher</code>. Its types are referenced by the package's declarations, so install it (or use <code className="px-1 bg-card rounded">skipLibCheck</code>) when type-checking.
+                  <strong className="text-warning">Note:</strong> ESM and CommonJS builds with TypeScript types; importing the package has no side effects, so it is safe in Node.js, SSR and test runners. <code className="px-1 bg-card rounded">puppeteer</code> is an optional peer dependency, needed by <code className="px-1 bg-card rounded">quickScan()</code> and <code className="px-1 bg-card rounded">BrowserLauncher</code>. The package's declarations do not reference Puppeteer, so they type-check without it.
                 </p>
               </div>
             </section>
@@ -401,7 +401,7 @@ const scanner = createScanner({
               <div className="space-y-6">
                 {[
                   { name: 'scanner.start() / stop()', desc: 'Start or stop processing. stop() flushes pending renders.', code: 'scanner.start();\nscanner.stop();' },
-                  { name: 'scanner.addRender(render, parent?)', desc: 'Feed a RenderInfo. Pass the parent component name to enable render-chain detection.', code: "scanner.addRender(renderInfo, 'ParentName');" },
+                  { name: 'scanner.addRender(render, parent?)', desc: 'Feed a RenderInfo. The parent component name (argument, or render.parent which the browser script fills in) enables render-chain detection.', code: "scanner.addRender(renderInfo, 'ParentName');" },
                   { name: 'scanner.recordFps(fps)', desc: 'Record an FPS sample measured elsewhere (the browser script sends these).', code: 'scanner.recordFps(58);' },
                   { name: 'scanner.getSnapshot()', desc: 'ComponentStats[] for all components, sorted by severity.', code: 'const components = scanner.getSnapshot();' },
                   { name: 'scanner.getSummary()', desc: 'SessionSummary: totals, severity counts, FPS and unnecessary renders.', code: 'const summary = scanner.getSummary();' },
@@ -443,7 +443,7 @@ const scanner = createScanner({
                       { event: 'stats', payload: 'ComponentStats', desc: 'Updated stats of the rendered component' },
                       { event: 'severityChange', payload: '{ component, from, to }', desc: 'A component changed severity' },
                       { event: 'fix', payload: 'FixSuggestion', desc: 'A fix rule fired' },
-                      { event: 'chain', payload: 'RenderChainInfo', desc: 'Render chain detected (needs parent names)' },
+                      { event: 'chain', payload: 'RenderChainInfo', desc: 'Render chain detected (needs parent names; browser scans include them)' },
                       { event: 'fps-drop', payload: 'number', desc: 'Recorded FPS below the fps threshold' },
                       { event: 'start / stop / reset', payload: 'void', desc: 'Lifecycle' },
                     ].map((row, i) => (
@@ -573,7 +573,7 @@ const scanner = createScanner({
             <section id="custom-flow" className="mb-16 scroll-mt-20">
               <h2 className="text-2xl font-bold mb-4">Custom Browser Flow</h2>
               <p className="text-muted-foreground mb-6">
-                To click through your app while scanning, wire the building blocks yourself: a <code className="px-1 bg-card rounded">WebSocketServer</code> that receives renders, a <code className="px-1 bg-card rounded">BrowserLauncher</code> (Puppeteer) with the injection script, and a <code className="px-1 bg-card rounded">Scanner</code>. <code className="px-1 bg-card rounded">getPage()</code> returns the Puppeteer <code className="px-1 bg-card rounded">Page</code>.
+                To click through your app while scanning, wire the building blocks yourself: a <code className="px-1 bg-card rounded">WebSocketServer</code> that receives renders, a <code className="px-1 bg-card rounded">BrowserLauncher</code> (Puppeteer) with the injection script, and a <code className="px-1 bg-card rounded">Scanner</code>. <code className="px-1 bg-card rounded">getPage()</code> returns the page typed as <code className="px-1 bg-card rounded">PuppeteerPageLike</code> (goto, click, type, evaluate, waitForSelector, screenshot and more); for Puppeteer's full <code className="px-1 bg-card rounded">Page</code> type write <code className="px-1 bg-card rounded">getPage&lt;import('puppeteer').Page&gt;()</code>.
               </p>
               <IDEWindow
                 files={[{

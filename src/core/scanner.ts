@@ -93,6 +93,9 @@ export class Scanner extends EventEmitter<ScannerEvents> {
   /** Fix suggester */
   private fixSuggester: FixSuggester;
 
+  /** Components whose stats changed since their suggestions were last generated */
+  private staleSuggestions: Set<string> = new Set();
+
   /** Scanner configuration */
   private config: ScannerConfig;
 
@@ -145,6 +148,7 @@ export class Scanner extends EventEmitter<ScannerEvents> {
   private setupEventForwarding(): void {
     // Forward stats events
     this.stats.on('update', (stats) => {
+      this.staleSuggestions.add(stats.name);
       this.emit('stats', stats);
     });
 
@@ -214,6 +218,7 @@ export class Scanner extends EventEmitter<ScannerEvents> {
     this.stats.reset();
     this.chainAnalyzer.reset();
     this.fixSuggester.clearSuggestions();
+    this.staleSuggestions.clear();
     this.renderBatch = [];
 
     this.emit('reset', undefined);
@@ -222,20 +227,26 @@ export class Scanner extends EventEmitter<ScannerEvents> {
   /**
    * Process a render event
    * @param render - Render information
-   * @param parent - Optional parent component name
+   * @param parent - Optional parent component name (defaults to `render.parent`,
+   *   which the injected browser script fills in from the fiber tree)
    */
   addRender(render: RenderInfo, parent?: string): void {
     if (!this.running) return;
     if (!this.isComponentIncluded(render.componentName)) return;
+
+    const parentName = parent ?? (typeof render.parent === 'string' && render.parent !== '' ? render.parent : undefined);
 
     // Add to batch
     this.renderBatch.push(render);
 
     // Update stats immediately
     this.stats.addRender(render);
+    if (parentName !== undefined) {
+      this.stats.setComponentParent(render.componentName, parentName);
+    }
 
     // Add to chain analyzer
-    this.chainAnalyzer.addRender(render, parent);
+    this.chainAnalyzer.addRender(render, parentName);
 
     // Emit render event
     this.emit('render', render);
@@ -474,7 +485,26 @@ export class Scanner extends EventEmitter<ScannerEvents> {
    * @returns All suggestions
    */
   getSuggestions(): FixSuggestion[] {
+    this.refreshSuggestions();
     return this.fixSuggester.getAllSuggestions();
+  }
+
+  /**
+   * Re-generate cached suggestions whose component received renders since they
+   * were created, so their text, numbers and severity match the current stats
+   * @param componentName - Only refresh this component (all when omitted)
+   */
+  private refreshSuggestions(componentName?: string): void {
+    const names = componentName !== undefined ? [componentName] : [...this.staleSuggestions];
+    for (const name of names) {
+      if (!this.staleSuggestions.has(name)) continue;
+      this.staleSuggestions.delete(name);
+      if (!this.fixSuggester.hasSuggestions(name)) continue;
+      const stats = this.stats.getComponentStats(name);
+      if (stats) {
+        this.fixSuggester.analyze(stats);
+      }
+    }
   }
 
   /**
@@ -483,6 +513,7 @@ export class Scanner extends EventEmitter<ScannerEvents> {
    * @returns Component suggestions
    */
   getComponentSuggestions(componentName: string): FixSuggestion[] {
+    this.refreshSuggestions(componentName);
     return this.fixSuggester.getSuggestions(componentName);
   }
 

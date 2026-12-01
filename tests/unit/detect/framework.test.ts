@@ -16,6 +16,7 @@ import * as fs from '../../../src/utils/fs.js';
 vi.mock('../../../src/utils/fs.js', () => ({
   exists: vi.fn(),
   readJsonFile: vi.fn(),
+  readTextFile: vi.fn(),
   findUp: vi.fn(),
   joinPath: vi.fn((...args: string[]) => args.join('/')),
   getDirName: vi.fn((path: string) => path.split('/').slice(0, -1).join('/')),
@@ -488,20 +489,59 @@ describe('Framework Detection', () => {
       expect(result?.features).toContain('defer');
     });
 
-    it('should detect Vite SSR feature when vite.config.ts exists', async () => {
+    it('does not report Vite SSR just because vite.config.ts exists', async () => {
       vi.mocked(fs.findUp).mockResolvedValue('/path/package.json');
       vi.mocked(fs.exists).mockImplementation(async (path: string) => {
         if (path === '/path/package.json') return true;
         if (path === '/path/vite.config.ts') return true;
         return false;
       });
+      vi.mocked(fs.readTextFile).mockResolvedValue(
+        "import react from '@vitejs/plugin-react';\n// ssr: not used here\nexport default { plugins: [react()] };\n"
+      );
       vi.mocked(fs.readJsonFile).mockResolvedValue({
         devDependencies: { vite: '^5.0.0' },
+        scripts: { dev: 'vite', build: 'vite build' },
       });
 
       const result = await detectFramework();
       expect(result?.name).toBe('vite');
+      expect(result?.features).not.toContain('ssr');
+    });
+
+    it('reports Vite SSR when the vite config has an ssr option', async () => {
+      vi.mocked(fs.findUp).mockResolvedValue('/path/package.json');
+      vi.mocked(fs.exists).mockImplementation(async (path: string) =>
+        path === '/path/package.json' || path === '/path/vite.config.mjs');
+      vi.mocked(fs.readTextFile).mockResolvedValue("export default { ssr: { noExternal: ['x'] } };\n");
+      vi.mocked(fs.readJsonFile).mockResolvedValue({ devDependencies: { vite: '^5.0.0' } });
+
+      const result = await detectFramework();
       expect(result?.features).toContain('ssr');
+    });
+
+    it('reports Vite SSR for a `vite build --ssr` script or an entry-server module', async () => {
+      vi.mocked(fs.findUp).mockResolvedValue('/path/package.json');
+      vi.mocked(fs.exists).mockImplementation(async (path: string) => path === '/path/package.json');
+      vi.mocked(fs.readJsonFile).mockResolvedValue({
+        devDependencies: { vite: '^5.0.0' },
+        scripts: { 'build:server': 'vite build --ssr src/entry-server.tsx --outDir dist/server' },
+      });
+      expect((await detectFramework())?.features).toContain('ssr');
+
+      vi.mocked(fs.exists).mockImplementation(async (path: string) =>
+        path === '/path/package.json' || path === '/path/src/entry-server.tsx');
+      vi.mocked(fs.readJsonFile).mockResolvedValue({ devDependencies: { vite: '^5.0.0' } });
+      expect((await detectFramework())?.features).toContain('ssr');
+    });
+
+    it('ignores an unreadable vite config', async () => {
+      vi.mocked(fs.findUp).mockResolvedValue('/path/package.json');
+      vi.mocked(fs.exists).mockImplementation(async (path: string) =>
+        path === '/path/package.json' || path === '/path/vite.config.js');
+      vi.mocked(fs.readTextFile).mockRejectedValue(new Error('EACCES'));
+      vi.mocked(fs.readJsonFile).mockResolvedValue({ devDependencies: { vite: '^5.0.0' } });
+      expect((await detectFramework())?.features).not.toContain('ssr');
     });
 
     it('should detect Gatsby v5 feature', async () => {
@@ -665,24 +705,6 @@ describe('Framework Detection', () => {
       expect(result?.name).toBe('remix');
       // defer is detected via deps check
       expect(result?.features).toContain('defer');
-    });
-
-    it('should detect Vite SSR via detect function when vite.config.ts exists', async () => {
-      // SSR feature has only detect function, no deps
-      // Note: exists(...) || exists(...) evaluates first Promise result
-      vi.mocked(fs.findUp).mockResolvedValue('/path/package.json');
-      vi.mocked(fs.exists).mockImplementation(async (path: string) => {
-        if (path === '/path/package.json') return true;
-        if (path === '/path/vite.config.ts') return true;
-        return false;
-      });
-      vi.mocked(fs.readJsonFile).mockResolvedValue({
-        devDependencies: { vite: '^5.0.0' },
-      });
-
-      const result = await detectFramework();
-      expect(result?.name).toBe('vite');
-      expect(result?.features).toContain('ssr');
     });
 
     it('should detect Gatsby image plugin feature', async () => {

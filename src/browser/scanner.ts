@@ -333,7 +333,7 @@ export class BrowserScanner extends EventEmitter<BrowserScannerEvents> {
    * @param fiber - Fiber to process
    * @param parent - Parent component name
    */
-  private processFiber(fiber: FiberNode, _parent: string | null): void {
+  private processFiber(fiber: FiberNode, parent: string | null): void {
     const componentName = getComponentName(fiber);
 
     // Skip filtered components
@@ -358,6 +358,9 @@ export class BrowserScanner extends EventEmitter<BrowserScannerEvents> {
     const newCount = currentCount + 1;
     this.renderCounts.set(componentName, newCount);
     renderInfo.renderCount = newCount;
+    if (parent) {
+      renderInfo.parent = parent;
+    }
 
     // Get DOM element for this fiber
     const domElement = this.getDOMElement(fiber);
@@ -443,6 +446,17 @@ export class BrowserScanner extends EventEmitter<BrowserScannerEvents> {
    * @returns React version string
    */
   getReactVersion(): string {
+    // The hook is usually installed before React loads; detect the version
+    // lazily once a renderer has been injected
+    if (this.reactVersion.startsWith('unknown')) {
+      const hook = this.win.__REACT_DEVTOOLS_GLOBAL_HOOK__;
+      if (hook?.renderers instanceof Map) {
+        const version = this.detectReactVersion(hook);
+        if (version !== 'unknown') {
+          this.reactVersion = version;
+        }
+      }
+    }
     return this.reactVersion;
   }
 

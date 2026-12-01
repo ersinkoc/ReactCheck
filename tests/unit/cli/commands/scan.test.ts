@@ -5,7 +5,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { parseScanOptions } from '../../../../src/cli/commands/scan.js';
 import type { ParsedArgs } from '../../../../src/cli/args.js';
-import { parseArgs } from '../../../../src/cli/args.js';
+import { parseArgs, validateArgs } from '../../../../src/cli/args.js';
 
 describe('Scan Command', () => {
   let consoleLogSpy: ReturnType<typeof vi.spyOn>;
@@ -60,11 +60,12 @@ describe('Scan Command', () => {
       expect(options.proxy).toBe(true);
     });
 
-    it('should parse tui flag', () => {
-      const args = parseArgs(['--tui', 'localhost:3000']);
-      const options = parseScanOptions(args);
-
-      expect(options.tui).toBe(true);
+    it('rejects the unsupported --tui and --watch flags instead of ignoring them', () => {
+      for (const flag of ['--tui', '-t', '--watch', '-w']) {
+        const errors = validateArgs(parseArgs([flag, 'localhost:3000']));
+        expect(errors.join('\n')).toMatch(/is not supported/);
+      }
+      expect(validateArgs(parseArgs(['localhost:3000']))).toEqual([]);
     });
 
     it('should parse silent flag', () => {
@@ -193,13 +194,6 @@ describe('Scan Command', () => {
       expect(options.duration).toBe(60);
     });
 
-    it('should parse watch flag', () => {
-      const args = parseArgs(['--watch', 'localhost:3000']);
-      const options = parseScanOptions(args);
-
-      expect(options.watch).toBe(true);
-    });
-
     it('should parse config option', () => {
       const args = parseArgs(['--config', './custom.config.js', 'localhost:3000']);
       const options = parseScanOptions(args);
@@ -210,28 +204,24 @@ describe('Scan Command', () => {
     it('should handle all short flags', () => {
       const args = parseArgs([
         '-P', // proxy
-        '-t', // tui
         '-s', // silent
         '-r', // report
         '-f', 'json', // format
         '-o', './out', // output
         '-p', '5000', // port
         '-d', '30', // duration
-        '-w', // watch
         '-c', 'config.js', // config
         'localhost:3000',
       ]);
       const options = parseScanOptions(args);
 
       expect(options.proxy).toBe(true);
-      expect(options.tui).toBe(true);
       expect(options.silent).toBe(true);
       expect(options.report).toBe(true);
       expect(options.format).toBe('json');
       expect(options.output).toBe('./out');
       expect(options.port).toBe(5000);
       expect(options.duration).toBe(30);
-      expect(options.watch).toBe(true);
       expect(options.configPath).toBe('config.js');
     });
 

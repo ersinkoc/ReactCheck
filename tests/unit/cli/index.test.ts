@@ -3,7 +3,8 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { CLI } from '../../../src/cli/index.js';
+import { CLI, getBannerText } from '../../../src/cli/index.js';
+import { stripAnsi } from '../../../src/utils/colors.js';
 
 // Mock the scan and init commands to avoid side effects
 vi.mock('../../../src/cli/commands/scan.js', () => ({
@@ -189,5 +190,14 @@ describe('CLI Exports', () => {
   it('should export TUI', async () => {
     const { TUI } = await import('../../../src/cli/index.js');
     expect(TUI).toBeDefined();
+  });
+
+  it('draws the banner box with equally wide lines (regression: misaligned box)', () => {
+    const lines = stripAnsi(getBannerText()).split('\n').filter((l) => l.length > 0);
+    expect(lines).toHaveLength(5);
+    const widths = new Set(lines.map((l) => [...l].length));
+    expect(widths.size).toBe(1);
+    expect(lines[0]!.startsWith('╔') && lines[0]!.endsWith('╗')).toBe(true);
+    expect(lines[4]!.startsWith('╚') && lines[4]!.endsWith('╝')).toBe(true);
   });
 });

@@ -359,7 +359,8 @@ export function createRenderInfo(
   // 2. Props didn't change
   // 3. State didn't change
   const propsChanged = changedProps && changedProps.length > 0;
-  const stateChanged = prevState !== fiber.memoizedState;
+  // A mount has no previous state to compare with (it is not a state change)
+  const stateChanged = phase === 'update' && prevState !== fiber.memoizedState;
   const necessary = phase === 'mount' || propsChanged || stateChanged;
 
   const result: RenderInfo = {

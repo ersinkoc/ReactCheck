@@ -109,6 +109,34 @@ describe('installReactCheck', () => {
     expect(ws.sent.filter((m) => m.type === 'ready')).toHaveLength(1);
   });
 
+  it('reports the React version once React has loaded (1.3.0 always said "unknown")', () => {
+    const win = freshWindow();
+    injector = installReactCheck(win);
+    const ws = FakeWebSocket.instances[0]!;
+    ws.open();
+    ws.receive({ type: 'start' });
+    const ready = (): string[] => ws.sent.filter((m) => m.type === 'ready').map((m) => (m.payload).reactVersion);
+    expect(ready()).toEqual(['unknown']);
+
+    // React loads after the injected script and registers its renderer
+    const hook = win.__REACT_DEVTOOLS_GLOBAL_HOOK__!;
+    hook.inject({ version: '18.3.1' });
+    hook.onCommitFiberRoot(1, { current: makeFiber(tree) }, undefined);
+    hook.onCommitFiberRoot(1, { current: makeFiber(tree) }, undefined);
+    expect(ready()).toEqual(['unknown', '18.3.1']);
+  });
+
+  it('applies the render thresholds sent by the CLI to the overlay colours', () => {
+    const win = freshWindow();
+    injector = installReactCheck(win);
+    const ws = FakeWebSocket.instances[0]!;
+    ws.open();
+    ws.receive({ type: 'config', payload: { thresholds: { warning: 3, critical: 6 } } });
+    const overlay = (injector as unknown as { overlay: { getSeverity: (r: unknown) => string } }).overlay;
+    const at = (renderCount: number): string => overlay.getSeverity({ componentName: 'X', renderCount, renderTime: 0, phase: 'update', necessary: true, timestamp: 0 });
+    expect([at(2), at(3), at(6)]).toEqual(['healthy', 'warning', 'critical']);
+  });
+
   it('pauses on "stop" and resumes on "start"', () => {
     const win = freshWindow();
     injector = installReactCheck(win);

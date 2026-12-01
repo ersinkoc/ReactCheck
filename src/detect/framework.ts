@@ -4,7 +4,7 @@
  */
 
 import type { FrameworkInfo } from '../types.js';
-import { exists, readJsonFile, findUp, joinPath, getDirName } from '../utils/fs.js';
+import { exists, readJsonFile, readTextFile, findUp, joinPath, getDirName } from '../utils/fs.js';
 
 /**
  * Framework detector configuration
@@ -40,6 +40,44 @@ interface PackageJson {
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   scripts?: Record<string, string>;
+}
+
+/** Vite config file names checked for SSR settings */
+const VITE_CONFIG_FILES = ['vite.config.ts', 'vite.config.js', 'vite.config.mts', 'vite.config.mjs', 'vite.config.cts', 'vite.config.cjs'];
+
+/** Conventional server entry files of Vite SSR setups */
+const VITE_SSR_ENTRIES = ['entry-server.tsx', 'entry-server.ts', 'entry-server.jsx', 'entry-server.js'];
+
+/**
+ * Detect server-side rendering in a Vite project. A vite.config file alone is
+ * not evidence: require `vite build --ssr` in a script, an `ssr` option in the
+ * Vite config, or a conventional `entry-server` module.
+ * @param pkg - package.json contents
+ * @param dir - Project directory
+ * @returns true when the project renders on the server
+ */
+async function detectViteSSR(pkg: PackageJson, dir: string): Promise<boolean> {
+  if (Object.values(pkg.scripts ?? {}).some((script) => /(^|\s)--ssr(\s|=|$)/.test(script))) {
+    return true;
+  }
+  for (const file of VITE_CONFIG_FILES) {
+    const path = joinPath(dir, file);
+    if (await exists(path)) {
+      try {
+        // An ssr option: `ssr: {...}` or `build: { ssr: ... }` (comments ignored)
+        const source = (await readTextFile(path)).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+        if (/\bssr\s*:/.test(source)) return true;
+      } catch {
+        // unreadable config: no evidence
+      }
+    }
+  }
+  for (const entry of VITE_SSR_ENTRIES) {
+    if ((await exists(joinPath(dir, 'src', entry))) || (await exists(joinPath(dir, entry)))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -115,9 +153,8 @@ const FRAMEWORK_DETECTORS: FrameworkDetector[] = [
       },
       {
         name: 'ssr',
-        detect: async (_, dir) =>
-          (await exists(joinPath(dir, 'vite.config.ts'))) ||
-          (await exists(joinPath(dir, 'vite.config.js'))),
+        deps: ['vike', 'vite-plugin-ssr'],
+        detect: detectViteSSR,
       },
     ],
     tips: [

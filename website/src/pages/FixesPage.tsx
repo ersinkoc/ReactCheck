@@ -463,7 +463,7 @@ export function FixesPage() {
               afterCode={codeExamples.stateAfter}
               note={{
                 type: 'warning',
-                text: 'This rule needs render-chain data, which comes from parent relationships passed to Scanner.addRender(render, parent). Browser scans in 1.3.0 do not report parents, so it only fires when you feed renders yourself.',
+                text: 'This rule needs render-chain data. Browser scans report each component\'s parent, so chains and this rule work in CLI scans and quickScan(); when you feed renders yourself, pass the parent to Scanner.addRender(render, parent).',
               }}
             />
 

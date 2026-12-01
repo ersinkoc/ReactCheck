@@ -34,7 +34,7 @@ const sidebarSections: SidebarSection[] = [
   },
 ];
 
-// Mirrors `react-check --help` (v1.3.0)
+// Mirrors `react-check --help` (v1.3.1)
 const optionsTable = [
   { flag: '--verbose', default: 'false', description: 'Include detailed output' },
   { flag: '--config, -c <path>', default: '-', description: 'Config file path' },
@@ -113,7 +113,7 @@ react-check version             Show version (also -v, --version)`}
                 <span className="text-healthy">$</span> scan
               </h2>
               <p className="text-muted-foreground mb-6">
-                The default command. Opens the URL in Chrome (through Puppeteer), records renders and shows an interactive TUI. A URL without a scheme gets <code className="px-1 bg-card rounded">http://</code>. Without a URL in an interactive terminal a setup wizard starts. Unknown options are rejected with exit code 2.
+                The default command. Opens the URL in Chrome (through Puppeteer), records renders and shows an interactive TUI. A URL without a scheme gets <code className="px-1 bg-card rounded">http://</code>. Without a URL in an interactive terminal a setup wizard starts. Unknown options and unknown commands are rejected with exit code 2 (<code className="px-1 bg-card rounded">react-check watch http://localhost:3000</code> is an error, not a scan of <code className="px-1 bg-card rounded">http://watch</code>). There are no <code className="px-1 bg-card rounded">--tui</code> or <code className="px-1 bg-card rounded">--watch</code> flags: the TUI starts automatically in an interactive terminal, and without <code className="px-1 bg-card rounded">--duration</code> a scan runs until you quit.
               </p>
 
               <CodeBlock

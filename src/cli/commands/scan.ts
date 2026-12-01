@@ -26,6 +26,9 @@ import { loadInjectionScript } from '../../server/inject-script.js';
 import { ProxyServer } from '../../server/proxy.js';
 import { WebUIServer } from '../../webui/server.js';
 import { exec, execSync } from 'node:child_process';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join as joinPath } from 'node:path';
+import { getPuppeteerInstallDir } from '../../server/puppeteer-loader.js';
 import { VERSION } from '../../version.js';
 
 const logger = new Logger({ prefix: 'scan', level: LogLevel.INFO });
@@ -42,82 +45,84 @@ export function canAutoInstall(env: NodeJS.ProcessEnv = process.env, isTTY: bool
   return true;
 }
 
+/** Hooks used by {@link installPuppeteer} (replaceable in tests) */
+export interface PuppeteerInstallDeps {
+  /** Directory to install into */
+  installDir: string;
+  /** Run a shell command in a directory; throws on failure */
+  run: (command: string, cwd: string) => void;
+  /** Whether Puppeteer can be loaded now */
+  isAvailable: () => Promise<boolean>;
+  /** Print a line for the user */
+  print: (line: string) => void;
+}
+
 /**
- * Install puppeteer automatically
- * @param wsServer - WebSocket server to stop before restart
- * @returns true if installation succeeded and should continue, false to stop
+ * Default installer hooks: install into ReactCheck's own Puppeteer directory
+ * (see getPuppeteerInstallDir), which is where loadPuppeteer looks
+ * @returns Installer hooks
  */
-async function installPuppeteer(wsServer?: WebSocketServer): Promise<boolean> {
-  // eslint-disable-next-line no-console
-  console.log('');
-  // eslint-disable-next-line no-console
-  console.log(colors.cyan + '📦 Puppeteer is required for browser automation.' + colors.reset);
-  // eslint-disable-next-line no-console
-  console.log(colors.gray + '   Installing puppeteer... (this may take a minute)' + colors.reset);
-  // eslint-disable-next-line no-console
-  console.log('');
+function defaultInstallDeps(): PuppeteerInstallDeps {
+  return {
+    installDir: getPuppeteerInstallDir(),
+    run: (command, cwd) => {
+      execSync(command, { cwd, stdio: 'inherit', timeout: 300000 });
+    },
+    isAvailable: isPuppeteerAvailable,
+    // eslint-disable-next-line no-console
+    print: (line) => console.log(line),
+  };
+}
+
+/**
+ * Install Puppeteer once into ReactCheck's own directory and load it from
+ * there, in the same process. It never restarts the CLI: when Puppeteer is
+ * still not loadable after one install attempt it reports how to install it.
+ * @param deps - Installer hooks
+ * @returns true when Puppeteer is available and the scan can continue
+ */
+export async function installPuppeteer(deps: PuppeteerInstallDeps = defaultInstallDeps()): Promise<boolean> {
+  const { installDir, print } = deps;
+  print('');
+  print(colors.cyan + '📦 Puppeteer is required for browser automation.' + colors.reset);
+  print(colors.gray + `   Installing puppeteer into ${installDir} (this may take a minute)` + colors.reset);
+  print('');
 
   try {
-    // Try to install puppeteer
-    execSync('npm install puppeteer --no-save', {
-      stdio: 'inherit',
-      timeout: 300000, // 5 minutes timeout
-    });
-
-    // eslint-disable-next-line no-console
-    console.log('');
-    // eslint-disable-next-line no-console
-    console.log(colors.green + '✓ Puppeteer installed successfully!' + colors.reset);
-    // eslint-disable-next-line no-console
-    console.log('');
-    // eslint-disable-next-line no-console
-    console.log(colors.cyan + '🔄 Restarting scan...' + colors.reset);
-    // eslint-disable-next-line no-console
-    console.log('');
-
-    // Stop WebSocket server before restart to free up the port
-    if (wsServer) {
-      await wsServer.stop();
+    mkdirSync(installDir, { recursive: true });
+    const manifest = joinPath(installDir, 'package.json');
+    if (!existsSync(manifest)) {
+      writeFileSync(manifest, JSON.stringify({ name: 'react-check-puppeteer', private: true }, null, 2) + '\n');
     }
-
-    // Restart the process to pick up the newly installed module
-    // ESM import cache cannot be cleared, so we need to respawn
-    const args = process.argv.slice(1);
-    const { spawn } = await import('node:child_process');
-
-    // On Windows, use shell to properly handle the command
-    const isWindows = process.platform === 'win32';
-    const child = spawn(process.execPath, args, {
-      stdio: 'inherit',
-      env: process.env,
-      shell: isWindows,
-      detached: false,
-    });
-
-    // Wait for child to exit and propagate exit code
-    await new Promise<void>((resolve) => {
-      child.on('exit', (code) => {
-        process.exit(code ?? 0);
-      });
-      child.on('error', (err) => {
-         
-        console.error('Spawn error:', err);
-        resolve();
-      });
-    });
-
-    // Return false to stop current execution (child process will continue)
-    return false;
+    deps.run('npm install puppeteer --no-audit --no-fund', installDir);
   } catch (error) {
-    // eslint-disable-next-line no-console
-    console.log('');
-     
-    console.error('Puppeteer installation error:', error);
-    logger.error('Failed to install puppeteer automatically.');
-    logger.info('Please install it manually: npm install puppeteer');
-    logger.info('Or use --proxy mode: react-check scan --proxy <url>');
+    print('');
+    logger.error(`Failed to install puppeteer automatically: ${error instanceof Error ? error.message : String(error)}`);
+    printManualInstallHelp();
     return false;
   }
+
+  if (!(await deps.isAvailable())) {
+    print('');
+    logger.error(`Puppeteer was installed into ${installDir} but still cannot be loaded.`);
+    printManualInstallHelp();
+    return false;
+  }
+
+  print('');
+  print(colors.green + '✓ Puppeteer installed successfully!' + colors.reset);
+  print('');
+  return true;
+}
+
+/**
+ * Explain how to install Puppeteer by hand
+ */
+function printManualInstallHelp(): void {
+  logger.info('Install it in your project and run react-check from there: npm install --save-dev puppeteer @oxog/react-check');
+  logger.info('Or install both globally: npm install -g @oxog/react-check puppeteer');
+  logger.info('Or use --proxy mode and open the proxied URL in your own browser.');
+  logger.info('Set REACTCHECK_NO_INSTALL=1 to skip the automatic install.');
 }
 
 /**
@@ -128,8 +133,6 @@ export interface ScanOptions {
   target: string;
   /** Use proxy mode */
   proxy: boolean;
-  /** TUI only mode */
-  tui: boolean;
   /** Silent/headless mode */
   silent: boolean;
   /** Generate reports */
@@ -156,8 +159,6 @@ export interface ScanOptions {
   headless: boolean;
   /** Max duration in seconds */
   duration?: number | undefined;
-  /** Watch mode */
-  watch: boolean;
   /** Config file path */
   configPath?: string | undefined;
   /** Enable WebUI dashboard */
@@ -206,7 +207,6 @@ export function parseScanOptions(args: ParsedArgs): ScanOptions {
   return {
     target: normalizeTarget(args.target ?? 'localhost:3000'),
     proxy: getBooleanFlag(args, 'proxy'),
-    tui: getBooleanFlag(args, 'tui'),
     silent: getBooleanFlag(args, 'silent'),
     report: reportRequested,
     format,
@@ -220,7 +220,6 @@ export function parseScanOptions(args: ParsedArgs): ScanOptions {
     fpsThreshold: getNumberFlag(args, 'fps-threshold') ?? 30,
     headless: getBooleanFlag(args, 'headless'),
     duration: toSeconds(getStringFlag(args, 'duration')),
-    watch: getBooleanFlag(args, 'watch'),
     configPath: getStringFlag(args, 'config'),
     webui: getBooleanFlag(args, 'webui'),
     webuiPort: getNumberFlag(args, 'webui-port') ?? 3199,
@@ -339,6 +338,21 @@ export async function runScanCommand(args: ParsedArgs): Promise<number> {
     proxy: null,
   };
 
+  // Browser mode needs Puppeteer. Check (and install it once if allowed) before
+  // the TUI takes over the terminal, so messages and npm output stay visible.
+  if (!mergedOptions.proxy && !(await isPuppeteerAvailable())) {
+    if (!canAutoInstall()) {
+      logger.error('Puppeteer is required to launch a browser but is not installed.');
+      logger.info('Install it with: npm install --save-dev puppeteer');
+      logger.info('Or use --proxy mode and open the proxied URL in your own browser.');
+      return 2;
+    }
+    // Install once and continue in this process (no restart)
+    if (!(await installPuppeteer())) {
+      return 2;
+    }
+  }
+
   // Set up scanner event handlers
   setupScannerEvents(session);
 
@@ -398,9 +412,18 @@ export async function runScanCommand(args: ParsedArgs): Promise<number> {
             session.scanner.recordFps(message.payload);
             break;
           case 'ready':
-            logger.info(`React detected: ${(message.payload).reactVersion}`);
+            if (message.payload.reactVersion.startsWith('unknown')) {
+              logger.info('Browser script ready, waiting for React to load');
+            } else {
+              logger.info(`React detected: ${message.payload.reactVersion}`);
+            }
             // Send start command
             client.send(JSON.stringify({ type: 'start' }));
+            // Overlay colours use the same thresholds as the scan
+            client.send(JSON.stringify({
+              type: 'config',
+              payload: { thresholds: { warning: mergedOptions.thresholdWarning, critical: mergedOptions.thresholdCritical } },
+            }));
             // Send current overlay state
             client.send(JSON.stringify({ type: 'toggle-overlay', payload: { enabled: session.overlayEnabled } }));
             break;
@@ -475,28 +498,7 @@ export async function runScanCommand(args: ParsedArgs): Promise<number> {
       // eslint-disable-next-line no-console
       console.log('');
     } else {
-      // Browser mode - launch Puppeteer
-      const hasPuppeteer = await isPuppeteerAvailable();
-
-      if (!hasPuppeteer && !canAutoInstall()) {
-        logger.error('Puppeteer is required to launch a browser but is not installed.');
-        logger.info('Install it with: npm install --save-dev puppeteer');
-        logger.info('Or use --proxy mode and open the proxied URL in your own browser.');
-        await cleanupSession(session);
-        return 2;
-      }
-
-      if (!hasPuppeteer) {
-        // Try to install puppeteer automatically
-        // Pass wsServer so it can be stopped before process restart
-        const installed = await installPuppeteer(session.wsServer ?? undefined);
-        if (!installed) {
-          // If installPuppeteer returns false, it either failed or restarted the process
-          // In restart case, we'll never reach here as process.exit is called
-          return 2;
-        }
-      }
-
+      // Browser mode - Puppeteer availability was checked before the TUI started
       // Get injection script
       const injectionScript = await loadInjectionScript(mergedOptions.port);
 
@@ -555,7 +557,7 @@ export async function runScanCommand(args: ParsedArgs): Promise<number> {
 
     // Print fix suggestions if requested
     if (mergedOptions.fix && !mergedOptions.silent) {
-      printFixSuggestions(session.suggestions);
+      printFixSuggestions(session.scanner.getSuggestions());
     }
 
     // Return exit code based on issues found
@@ -563,6 +565,10 @@ export async function runScanCommand(args: ParsedArgs): Promise<number> {
     return summary.criticalIssues > 0 ? 1 : 0;
   } catch (error) {
     await cleanupSession(session);
+    // The TUI (now closed) silenced the logger; the error must be visible
+    if (useTUI) {
+      logger.setLevel(LogLevel.INFO);
+    }
 
     const errorMessage = error instanceof Error ? error.message : String(error);
 
@@ -646,14 +652,18 @@ function setupScannerEvents(session: ScanSession): void {
   });
 
   scanner.on('fix', (suggestion) => {
-    // Avoid duplicates
-    if (!session.suggestions.some((s) =>
+    // One entry per component and fix; a newer suggestion replaces the old one
+    // so its numbers and severity stay current
+    const index = session.suggestions.findIndex((s) =>
       s.componentName === suggestion.componentName && s.fix === suggestion.fix
-    )) {
+    );
+    if (index === -1) {
       session.suggestions.push(suggestion);
-      if (session.tui) {
-        session.tui.update({ suggestions: session.suggestions });
-      }
+    } else {
+      session.suggestions[index] = suggestion;
+    }
+    if (session.tui) {
+      session.tui.update({ suggestions: session.suggestions });
     }
   });
 
@@ -696,12 +706,8 @@ function setupTUIEvents(session: ScanSession): void {
 
   tui.on('selectComponent', (component) => {
     // Analyze component for suggestions
-    const suggestions = scanner.analyzeComponent(component.name);
-    session.suggestions.push(...suggestions.filter((s) =>
-      !session.suggestions.some((ex) =>
-        ex.componentName === s.componentName && ex.fix === s.fix
-      )
-    ));
+    scanner.analyzeComponent(component.name);
+    session.suggestions = scanner.getSuggestions();
     tui.update({ suggestions: session.suggestions });
   });
 
@@ -764,8 +770,11 @@ async function waitForSignal(): Promise<void> {
  * Generate session report
  */
 function generateReport(session: ScanSession): SessionReport {
-  const { scanner, options, chains, suggestions } = session;
+  const { scanner, options, chains } = session;
   const exported = scanner.export();
+  // Suggestions are regenerated from the final stats, not the ones captured mid-scan
+  const suggestions = exported.suggestions;
+  session.suggestions = suggestions;
 
   const sessionInfo: SessionInfo = {
     url: options.target,

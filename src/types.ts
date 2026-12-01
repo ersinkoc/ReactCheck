@@ -29,6 +29,8 @@ export interface RenderInfo {
   changedProps?: string[];
   /** State keys that changed (if applicable) */
   changedState?: string[];
+  /** Name of the nearest parent component in the fiber tree (set by the browser scanner) */
+  parent?: string;
 }
 
 /**
@@ -384,6 +386,8 @@ export interface ScannerConfig {
   include?: string[];
   /** Components to exclude */
   exclude?: string[];
+  /** Render-count thresholds for the in-page overlay colours (sent by the CLI) */
+  thresholds?: { warning: number; critical: number };
 }
 
 /**

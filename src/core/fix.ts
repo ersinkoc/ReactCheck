@@ -528,6 +528,15 @@ export class FixSuggester extends EventEmitter<FixEvents> {
   }
 
   /**
+   * Whether suggestions have been generated (and cached) for a component
+   * @param componentName - Component name
+   * @returns true when {@link analyze} ran for the component
+   */
+  hasSuggestions(componentName: string): boolean {
+    return this.suggestions.has(componentName);
+  }
+
+  /**
    * Get all cached suggestions
    * @returns All suggestions
    */

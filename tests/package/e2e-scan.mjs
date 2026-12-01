@@ -2,7 +2,7 @@
 // quickScan(), and compares the reported render counts with what React actually did.
 // Needs Chrome: uses PUPPETEER_EXECUTABLE_PATH or a system Chrome; skipped otherwise.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -63,8 +63,17 @@ const check = (components, label) => {
   if (statik.unnecessary !== 30) throw new Error(`${label}: Static should have 30 unnecessary renders, got ${statik.unnecessary}`);
 };
 
+// Ticker's state updates re-render Leaf and Static: the report must contain that chain
+// and the parent of each child (1.3.0 always reported chains: [])
+const checkChains = (report, label) => {
+  const chain = report.chains.find((c) => c.chain.includes('Ticker') && c.chain.includes('Leaf'));
+  if (!chain) throw new Error(`${label}: no Ticker -> Leaf render chain (${JSON.stringify(report.chains.slice(0, 3))})`);
+  const leaf = report.components.find((c) => c.name === 'Leaf');
+  if (leaf.parent !== 'Ticker') throw new Error(`${label}: Leaf parent should be Ticker, got ${leaf.parent}`);
+};
+
+const out = mkdtempSync(join(tmpdir(), 'react-check-e2e-'));
 try {
-  const out = mkdtempSync(join(tmpdir(), 'react-check-e2e-'));
   const bin = join(process.cwd(), 'node_modules', '.bin', 'react-check');
   // Async spawn: this process serves the page, so it must not block while the CLI runs
   const r = await new Promise((resolve, reject) => {
@@ -81,12 +90,17 @@ try {
   });
   if (r.status !== 0) throw new Error(`scan exited ${r.status}\n${r.stdout}\n${r.stderr}`);
   const json = readdirSync(out).find((f) => f.endsWith('.json'));
-  check(JSON.parse(readFileSync(join(out, json), 'utf8')).components, 'CLI scan');
+  const cliReport = JSON.parse(readFileSync(join(out, json), 'utf8'));
+  check(cliReport.components, 'CLI scan');
+  checkChains(cliReport, 'CLI scan');
+  if (!/React detected: 18\.\d+\.\d+/.test(r.stdout)) throw new Error(`CLI scan did not report the React version:\n${r.stdout}`);
 
   const { quickScan } = await import('@oxog/react-check');
   const report = await quickScan(url, { duration: 2500 });
   check(report.components, 'quickScan');
+  checkChains(report, 'quickScan');
   console.log('e2e scan ok');
 } finally {
   server.close();
+  rmSync(out, { recursive: true, force: true });
 }

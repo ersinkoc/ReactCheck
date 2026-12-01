@@ -604,4 +604,31 @@ describe('CLI Argument Parser', () => {
       expect(defs.format?.choices).toEqual(['html', 'json', 'md', 'all']);
     });
   });
+
+  describe('1.3.1: unknown commands and unsupported flags', () => {
+    it('rejects an unknown command word instead of scanning http://<word>', () => {
+      const errors = validateArgs(parseArgs(['watch', 'http://localhost:3000']));
+      expect(errors.some((e) => e.startsWith('Unknown command: watch'))).toBe(true);
+      expect(errors.some((e) => e.includes('Invalid URL'))).toBe(false);
+      expect(validateArgs(parseArgs(['sacn'])).join('\n')).toMatch(/Unknown command: sacn/);
+    });
+
+    it('still accepts localhost, host:port, dotted hosts and URLs', () => {
+      for (const target of ['localhost', 'localhost:3000', 'web:8080', 'myapp.test', 'http://devbox']) {
+        expect(validateArgs(parseArgs([target]))).toEqual([]);
+      }
+    });
+
+    it('rejects extra positional arguments after the URL', () => {
+      expect(validateArgs(parseArgs(['http://a.test', 'http://b.test']))).toEqual([
+        'Unexpected argument: http://b.test (scan takes a single URL)',
+      ]);
+    });
+
+    it('does not list --tui or --watch in the help', () => {
+      const help = getHelpText();
+      expect(help).not.toContain('--tui');
+      expect(help).not.toContain('--watch');
+    });
+  });
 });

@@ -3,7 +3,7 @@
  * @packageDocumentation
  */
 
-import type { FixSuggestion, RenderChainInfo, SessionReport } from './types.js';
+import type { RenderChainInfo, SessionReport } from './types.js';
 import { ReactCheckError, ErrorCode } from './types.js';
 import { Scanner } from './core/scanner.js';
 import { ReportGenerator } from './report/index.js';
@@ -68,10 +68,12 @@ export async function quickScan(url: string, options: QuickScanOptions = {}): Pr
   const duration = options.duration ?? 30000;
   const startTime = Date.now();
 
+  const critical = options.thresholds?.critical ?? 50;
+  const warning = options.thresholds?.warning ?? 20;
   const scanner = new Scanner({
     thresholds: {
-      critical: options.thresholds?.critical ?? 50,
-      warning: options.thresholds?.warning ?? 20,
+      critical,
+      warning,
       ...(options.thresholds?.fps !== undefined ? { fps: options.thresholds.fps } : {}),
     },
     config: {
@@ -81,14 +83,8 @@ export async function quickScan(url: string, options: QuickScanOptions = {}): Pr
   });
 
   const chains: RenderChainInfo[] = [];
-  const suggestions: FixSuggestion[] = [];
   scanner.on('chain', (chain) => {
     chains.push(chain);
-  });
-  scanner.on('fix', (suggestion) => {
-    if (!suggestions.some((s) => s.componentName === suggestion.componentName && s.fix === suggestion.fix)) {
-      suggestions.push(suggestion);
-    }
   });
 
   const wsServer = new WebSocketServer(options.port ?? 0);
@@ -107,6 +103,7 @@ export async function quickScan(url: string, options: QuickScanOptions = {}): Pr
             break;
           case 'ready':
             client.send(JSON.stringify({ type: 'start' }));
+            client.send(JSON.stringify({ type: 'config', payload: { thresholds: { warning, critical } } }));
             break;
           default:
             break;
@@ -166,7 +163,8 @@ export async function quickScan(url: string, options: QuickScanOptions = {}): Pr
     chains,
     timeline: [],
     framework: null,
-    suggestions,
+    // Regenerated from the final stats (suggestions made mid-scan go stale)
+    suggestions: exported.suggestions,
   };
 
   if (options.output) {

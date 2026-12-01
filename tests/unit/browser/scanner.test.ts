@@ -191,3 +191,48 @@ describe('BrowserScanner hook lifecycle', () => {
     }
   });
 });
+
+describe('1.3.1 regressions', () => {
+  it('puts the parent component name into each render (render chains need it)', () => {
+    const scanner = new BrowserScanner({}, {} as WindowWithReactDevTools);
+    let current = makeFiber(tree);
+    scanner.processCommit(current);
+    const events = collect(scanner);
+    current = commit(current, new Set(['Ticker', 'Leaf', 'Static']), { Leaf: { v: 1 } });
+    scanner.processCommit(current);
+
+    const parents = Object.fromEntries(events.map((e) => [e.render.componentName, e.render.parent]));
+    expect(parents).toEqual({ Ticker: 'App', Leaf: 'Ticker', Static: 'Ticker' });
+  });
+
+  it('feeds a non-empty render chain to the core Scanner from browser render payloads', async () => {
+    const { Scanner } = await import('../../../src/core/scanner.js');
+    const core = new Scanner();
+    const chains: string[][] = [];
+    core.on('chain', (c) => chains.push(c.chain));
+    core.start();
+    const browser = new BrowserScanner({}, {} as WindowWithReactDevTools);
+    // The CLI forwards the JSON payload only: scanner.addRender(message.payload)
+    browser.on('render', ({ render }) => core.addRender(JSON.parse(JSON.stringify(render)) as typeof render));
+    let current = makeFiber(tree);
+    browser.processCommit(current);
+    current = commit(current, new Set(['Ticker', 'Leaf', 'Static']), { Leaf: { v: 1 } });
+    browser.processCommit(current);
+    core.stop();
+
+    expect(chains.length).toBeGreaterThan(0);
+    expect(chains.some((c) => c.includes('Ticker') && c.includes('Leaf'))).toBe(true);
+    expect((core.getStats('Leaf') as { parent?: string } | undefined)?.parent).toBe('Ticker');
+  });
+
+  it('detects the React version once React injects its renderer after the hook was installed', () => {
+    const win = {} as WindowWithReactDevTools;
+    const scanner = new BrowserScanner({}, win);
+    scanner.start();
+    expect(scanner.getReactVersion()).toMatch(/^unknown/);
+    // React loads later and registers its renderer with the hook
+    win.__REACT_DEVTOOLS_GLOBAL_HOOK__!.inject({ version: '18.3.1' });
+    expect(scanner.getReactVersion()).toBe('18.3.1');
+    scanner.stop();
+  });
+});

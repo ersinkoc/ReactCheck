@@ -5,6 +5,49 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-01
+
+### Fixed
+
+- **Render chains were never detected in real scans.** The browser script did not send each
+  component's parent, so `report.chains` was always empty, the TUI chain view (`c`) and the
+  WebUI chains panel stayed blank and the `state-too-high` rule never fired. Renders now carry
+  `parent` (new optional `RenderInfo.parent`), which `Scanner.addRender()` uses when no parent
+  argument is given; reports also list each component's parent. Mount renders are no longer
+  counted as state changes, so `state-too-high` only fires for components whose state changed.
+- **Automatic Puppeteer install looped forever under `npx`.** The CLI installed Puppeteer into
+  the current directory, where an `npx`-run ReactCheck cannot resolve it, and restarted itself
+  again and again. Puppeteer is now installed once into ReactCheck's own directory
+  (`~/.cache/react-check/puppeteer`, `%LOCALAPPDATA%\react-check\puppeteer` on Windows, or
+  `$REACTCHECK_PUPPETEER_DIR`) and loaded from there in the same process. The CLI never
+  restarts; if Puppeteer still cannot be loaded it exits with code 2 and explains how to install
+  it. The check now runs before the TUI starts, so the messages stay visible, and scan errors
+  are no longer hidden after the TUI closes.
+- **TypeScript users without Puppeteer got TS2307.** `dist/index.d.ts` imported `puppeteer`
+  types although Puppeteer is an optional peer. `BrowserLauncher.getPage()` / `getBrowser()` now
+  return the structural `PuppeteerPageLike` / `PuppeteerBrowserLike` types (both exported); pass
+  Puppeteer's type for the full API: `getPage<import('puppeteer').Page>()`.
+- **Fix suggestions went stale.** A suggestion kept the numbers and severity from the moment it
+  was created (e.g. "9 unnecessary renders out of 10, warning" for a component that ended at
+  100 renders, critical). `getSuggestions()`, `getComponentSuggestions()`, `export()`, CLI
+  reports, `--fix` output and `quickScan()` reports now regenerate them from the current stats.
+- `--tui` / `-t` and `--watch` / `-w` were accepted and silently ignored. They are removed from
+  the help and rejected with an explanation (the TUI starts automatically in an interactive
+  terminal; without `--duration` a scan already runs until you quit).
+- An unknown command word was scanned as a host name (`react-check watch http://x` scanned
+  `http://watch`). Unknown commands and extra arguments are rejected with exit code 2.
+- The CLI always logged `React detected: unknown` because the script is injected before React
+  loads. The version is detected once React registers with the DevTools hook.
+- The in-page overlay coloured renders with fixed 20/50 thresholds. It now uses the scan's
+  `--threshold-warning` / `--threshold-critical` (or `quickScan` thresholds), with the same
+  "at or above" meaning as the reports.
+- `react-check detect` reported the Vite `ssr` feature for every project with a
+  `vite.config.*`. It now needs real evidence: `vite build --ssr`, an `ssr` option in the Vite
+  config, an `entry-server` module, or `vike` / `vite-plugin-ssr`.
+- The CLI banner box was misaligned.
+- README: removed `scanner.getReport()` and `ChainAnalyzer.getChains()` (they never existed),
+  the WebUI overlay toggle button, "WebUI alongside TUI" and the `--tui` / `--watch` flags.
+
 ## [1.3.0] - 2026-11-30
 
 ### Fixed

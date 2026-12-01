@@ -42,6 +42,8 @@ interface ArgDef {
   default?: string | boolean;
   /** Value choices */
   choices?: string[];
+  /** Flag is no longer supported: validateArgs rejects it with this message */
+  unsupported?: string;
 }
 
 /**
@@ -65,8 +67,11 @@ const FLAG_DEFINITIONS: Record<string, ArgDef> = {
   },
   tui: {
     short: 't',
-    description: 'Terminal UI only (no browser)',
+    description: 'Not supported',
     default: false,
+    unsupported:
+      'Option --tui (-t) is not supported. The terminal UI starts automatically when the scan runs in an interactive terminal; ' +
+      'to scan without launching Chrome use --proxy and open the proxied URL in your own browser.',
   },
   silent: {
     short: 's',
@@ -136,8 +141,10 @@ const FLAG_DEFINITIONS: Record<string, ArgDef> = {
   },
   watch: {
     short: 'w',
-    description: 'Watch mode - keep scanning until quit',
+    description: 'Not supported',
     default: false,
+    unsupported:
+      'Option --watch (-w) is not supported. Without --duration a scan already keeps running until you quit (q or Ctrl+C).',
   },
   webui: {
     short: 'W',
@@ -427,6 +434,12 @@ export function validateArgs(args: ParsedArgs): string[] {
     errors.push(`Unknown option: ${flag}`);
   }
 
+  for (const [name, def] of Object.entries(FLAG_DEFINITIONS)) {
+    if (def.unsupported !== undefined && (args.provided?.has(name) ?? args.flags.get(name) === true)) {
+      errors.push(def.unsupported);
+    }
+  }
+
   // Flags that need a value but were given none (e.g. "--duration" at the end)
   for (const [name, def] of Object.entries(FLAG_DEFINITIONS)) {
     if (def.takesValue && args.flags.get(name) === true) {
@@ -439,12 +452,25 @@ export function validateArgs(args: ParsedArgs): string[] {
     errors.push('Target URL is required for scan command');
   }
 
+  // A bare word such as "watch" is a mistyped command, not a host name
+  let targetIsCommandTypo = false;
+  if (args.command === 'scan' && args.target !== undefined && looksLikeCommandWord(args.target)) {
+    targetIsCommandTypo = true;
+    errors.push(
+      `Unknown command: ${args.target} (commands: scan, detect, report, init, help, version). ` +
+      `To scan a host named "${args.target}", write http://${args.target}`
+    );
+  }
+  if (args.command === 'scan' && !targetIsCommandTypo && args.positional.length > 0) {
+    errors.push(`Unexpected argument: ${args.positional.join(' ')} (scan takes a single URL)`);
+  }
+
   if (args.command === 'report' && args.positional.length === 0) {
     errors.push('Input JSON report path is required for report command');
   }
 
   // Validate URL format
-  if (args.target) {
+  if (args.target && !targetIsCommandTypo) {
     try {
       const url = new URL(normalizeTarget(args.target));
       if (url.protocol !== 'http:' && url.protocol !== 'https:') {
@@ -498,6 +524,16 @@ export function validateArgs(args: ParsedArgs): string[] {
 }
 
 /**
+ * Whether a scan target is a bare word (no scheme, dot, colon or slash) that
+ * is not `localhost`, e.g. a mistyped or unsupported command such as `watch`
+ * @param target - Raw target argument
+ * @returns true when the target cannot be a URL the user meant to scan
+ */
+function looksLikeCommandWord(target: string): boolean {
+  return /^[a-z][a-z0-9_-]*$/i.test(target) && target.toLowerCase() !== 'localhost';
+}
+
+/**
  * Generate help text
  * @returns Help message
  */
@@ -521,7 +557,7 @@ export function getHelpText(): string {
   // Group flags
   const groups: Record<string, string[]> = {
     'General': ['help', 'version', 'verbose', 'config', 'json'],
-    'Mode': ['proxy', 'tui', 'silent', 'headless', 'watch', 'webui', 'webui-port'],
+    'Mode': ['proxy', 'silent', 'headless', 'webui', 'webui-port'],
     'Report': ['report', 'format', 'output', 'fix'],
     'Thresholds': ['threshold-critical', 'threshold-warning', 'fps-threshold'],
     'Network': ['port', 'duration'],

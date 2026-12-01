@@ -2,7 +2,7 @@
 // installs it into a scratch project, imports every export with ESM and
 // CommonJS, and type-checks both resolutions with `moduleResolution: NodeNext`.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,6 +50,22 @@ try {
     '--types', 'node', '--typeRoots', join(root, 'node_modules/@types'),
     'types.mts', 'types.cts',
   ], project);
+  // The declarations must not need optional peers: type-check again without them
+  // (skipLibCheck stays off, so a stray `import 'puppeteer'` would fail with TS2307).
+  const optionalPeers = Object.keys(manifest.peerDependenciesMeta ?? {}).filter(name => manifest.peerDependenciesMeta[name]?.optional);
+  const parked = optionalPeers.filter(name => existsSync(join(project, 'node_modules', name)));
+  for (const name of parked) renameSync(join(project, 'node_modules', name), join(project, `parked-${name.replace('/', '__')}`));
+  try {
+    run(process.execPath, [
+      join(root, 'node_modules/typescript/bin/tsc'),
+      '--noEmit', '--strict', '--module', 'NodeNext', '--moduleResolution', 'NodeNext',
+      '--types', 'node', '--typeRoots', join(root, 'node_modules/@types'),
+      'types.mts', 'types.cts',
+    ], project);
+    if (optionalPeers.length) console.log(`types ok without optional peers (${optionalPeers.join(', ')})`);
+  } finally {
+    for (const name of parked) renameSync(join(project, `parked-${name.replace('/', '__')}`), join(project, 'node_modules', name));
+  }
   // Package-specific smoke tests run against the installed archive (PACKAGE_ROOT points at
   // the repository so tests can use dev-only fixtures such as React's UMD build).
   const smokeDir = join(root, 'tests/package');

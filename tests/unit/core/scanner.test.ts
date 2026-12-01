@@ -96,3 +96,35 @@ describe('Scanner', () => {
     expect(filtered.length).toBeLessThan(all.length);
   });
 });
+
+describe('Scanner suggestions (1.3.1)', () => {
+  it('regenerates suggestions when the component keeps rendering (regression: text and severity went stale)', () => {
+    const scanner = createScanner({ thresholds: { warning: 10, critical: 40 } });
+    scanner.start();
+    const add = (i: number): void => scanner.addRender(render('Row', { renderCount: i, phase: i === 1 ? 'mount' : 'update', necessary: i === 1 }), 'List');
+    for (let i = 1; i <= 12; i++) add(i);
+    const early = scanner.getSuggestions().find((s) => s.fix === 'React.memo');
+    expect(early?.severity).toBe('warning');
+
+    for (let i = 13; i <= 100; i++) add(i);
+    const memo = scanner.getSuggestions().find((s) => s.fix === 'React.memo');
+    expect(memo?.severity).toBe('critical');
+    expect(memo?.issue).toContain('out of 100 total renders');
+    expect(scanner.getComponentSuggestions('Row').find((s) => s.fix === 'React.memo')?.issue).toContain('99 times');
+    expect(scanner.export().suggestions.find((s) => s.fix === 'React.memo')?.issue).toContain('out of 100');
+    scanner.stop();
+  });
+
+  it('uses render.parent from browser payloads for chains and stats', () => {
+    const scanner = createScanner();
+    const chains: string[][] = [];
+    scanner.on('chain', (c) => chains.push(c.chain));
+    scanner.start();
+    const now = Date.now();
+    scanner.addRender(render('Parent', { timestamp: now, changedState: ['state'] }));
+    scanner.addRender(render('Child', { timestamp: now, parent: 'Parent' }));
+    scanner.stop();
+    expect(chains).toEqual([['Parent', 'Child']]);
+    expect(scanner.getSnapshot().find((c) => c.name === 'Child')?.parent).toBe('Parent');
+  });
+});

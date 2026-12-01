@@ -149,7 +149,7 @@ npm install -D @oxog/react-check`}
 
               <div className="mt-6 p-4 rounded-lg bg-primary/10 border border-primary/20">
                 <p className="text-sm">
-                  <strong className="text-primary">Note:</strong> ReactCheck requires Node.js 18+. Scanning a URL launches Chrome through Puppeteer, an optional peer dependency: install it next to ReactCheck (<code className="px-1 bg-card rounded">npm install -D @oxog/react-check puppeteer</code>). Without it the CLI offers to install it in an interactive terminal; in CI, without a TTY or with <code className="px-1 bg-card rounded">REACTCHECK_NO_INSTALL=1</code> it exits with code 2. <code className="px-1 bg-card rounded">--proxy</code> mode works without Puppeteer.
+                  <strong className="text-primary">Note:</strong> ReactCheck requires Node.js 18+. Scanning a URL launches Chrome through Puppeteer, an optional peer dependency: install it next to ReactCheck (<code className="px-1 bg-card rounded">npm install -D @oxog/react-check puppeteer</code>). Without it the CLI installs it once in an interactive terminal, into its own cache directory (so <code className="px-1 bg-card rounded">npx</code> works too), and exits with code 2 if it still cannot load it; in CI, without a TTY or with <code className="px-1 bg-card rounded">REACTCHECK_NO_INSTALL=1</code> it exits with code 2. <code className="px-1 bg-card rounded">--proxy</code> mode works without Puppeteer.
                 </p>
               </div>
             </section>
@@ -272,7 +272,7 @@ npx @oxog/react-check scan --webui --webui-port 8080 http://localhost:3000`}
                 {[
                   { title: 'Render Outline', desc: 'Each rendered component gets a colored outline that fades out after about 2 seconds' },
                   { title: 'Labels', desc: 'Component name and a render counter that bumps on every render' },
-                  { title: 'Severity Colors', desc: 'Color by render count (over 20 / over 50) and a separate color for unnecessary renders' },
+                  { title: 'Severity Colors', desc: 'Color by render count using the scan thresholds (default 20 / 50) and a separate color for unnecessary renders' },
                   { title: 'Toolbar', desc: 'Draggable panel with overview, components, chains and settings tabs' },
                 ].map((item) => (
                   <div key={item.title} className="p-4 rounded-lg bg-card border border-border">

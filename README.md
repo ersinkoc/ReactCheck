@@ -36,9 +36,15 @@ npm install --save-dev @oxog/react-check puppeteer
 - React is **not** a dependency: ReactCheck observes the page through the React DevTools
   global hook, so it works with React 16.8+ development and production builds (verified with
   React 18). There is no static source analysis; nothing in your project is parsed.
-- When Puppeteer is missing, the CLI offers to install it only in an interactive terminal.
-  In CI (`CI` set), without a TTY, or with `REACTCHECK_NO_INSTALL=1` it exits with code 2
-  and tells you what to install instead.
+- When Puppeteer is missing, the CLI installs it once, only in an interactive terminal, into
+  its own directory (`~/.cache/react-check/puppeteer`, `%LOCALAPPDATA%\react-check\puppeteer`
+  on Windows, or `$REACTCHECK_PUPPETEER_DIR`) and loads it from there, so it also works with
+  `npx`. If Puppeteer still cannot be loaded it exits with code 2 and explains what to install.
+  In CI (`CI` set), without a TTY, or with `REACTCHECK_NO_INSTALL=1` it does not install
+  anything and exits with code 2.
+- The TypeScript declarations do not depend on Puppeteer: `BrowserLauncher.getPage()` returns a
+  structural `PuppeteerPageLike`; pass Puppeteer's type for its full API:
+  `getPage<import('puppeteer').Page>()`.
 - Importing `@oxog/react-check` has no side effects and does not touch `window`, so it is safe
   in Node.js scripts, SSR bundles and test runners. The browser part ships separately as
   `dist/browser-inject.global.js` and is injected by the CLI.
@@ -154,10 +160,8 @@ General:
 
 Mode:
   -P, --proxy                    Start a proxy on <port + 1> that injects ReactCheck into any browser
-  -t, --tui                      Terminal UI only (no browser)
   -s, --silent                   No TUI (for CI/CD)
   --headless                     Run browser in headless mode
-  -w, --watch                    Keep scanning until quit
   -W, --webui                    Enable WebUI dashboard
   --webui-port <port>            WebUI dashboard port (default: 3199)
 
@@ -177,8 +181,14 @@ Network:
   -d, --duration <seconds>       Stop after this many seconds (otherwise Ctrl+C / q)
 ```
 
-Unknown options are rejected. Options given on the command line override the config file,
-which overrides the defaults.
+Unknown options and unknown commands are rejected (`react-check watch <url>` is an error, not a
+scan of `http://watch`; write `http://<name>` to scan a single-word host name). Options given on
+the command line override the config file, which overrides the defaults.
+
+The terminal UI starts automatically in an interactive terminal (not with `--silent`,
+`--proxy` or `--webui`). There is no separate TUI-only or watch flag: without `--duration` a
+scan keeps running until you press `q` or Ctrl+C, and it always needs a browser (Puppeteer, or
+your own browser through `--proxy`).
 
 #### Exit codes
 
@@ -251,15 +261,17 @@ ReactCheck injects a visual overlay into the target page that highlights compone
 - **Flash Effect**: Components flash with a colored background on each render
 - **Border Highlight**: Pulsing border shows render boundaries
 - **Render Badges**: Small badges show component name and render count
-- **Severity Colors**: Critical (red), Warning (yellow), Healthy (green)
+- **Severity Colors**: Critical (red), Warning (orange), Healthy (green), using the scan's
+  `--threshold-warning` / `--threshold-critical` values
 
 ### Toggle Overlay
 
-You can toggle the overlay on/off in several ways:
+You can toggle the overlay on/off:
 
 1. **TUI**: Press `o` to toggle overlay visibility
 2. **Browser Console**: Run `__REACTCHECK__.toggleOverlay()`
-3. **WebUI Dashboard**: Click the overlay toggle button
+
+The WebUI dashboard has no overlay toggle.
 
 When overlay is disabled, render tracking continues but visual effects are hidden.
 
@@ -273,15 +285,15 @@ The WebUI dashboard provides a real-time web interface for monitoring React perf
 - **Render Chains**: Visualization of cascade render chains
 - **Auto-open**: Dashboard opens automatically in your default browser
 
+`--webui` replaces the terminal UI (the TUI does not run together with the dashboard); Chrome
+still opens the target page through Puppeteer.
+
 ```bash
-# Enable WebUI alongside TUI
+# Scan with the WebUI dashboard instead of the TUI
 react-check scan http://localhost:3000 --webui
 
 # Custom WebUI port
 react-check scan http://localhost:3000 --webui --webui-port 8080
-
-# WebUI only (no TUI)
-react-check scan http://localhost:3000 --webui --silent
 ```
 
 ## Report Formats
@@ -375,19 +387,30 @@ scanner.on('render', handler);
 scanner.on('chain', handler);
 scanner.on('fps-drop', handler);
 scanner.start();
+scanner.addRender(renderInfo, parentName); // the CLI forwards browser renders here
 scanner.stop();
-const report = scanner.getReport();
+const components = scanner.getSnapshot();
+const summary = scanner.getSummary();
+const suggestions = scanner.getSuggestions(); // regenerated from the current stats
+const data = scanner.export(); // { stats, suggestions, config }
 ```
+
+There is no `getReport()`: `quickScan()` returns a full `SessionReport`, or build one from
+`export()` for the report generators.
 
 #### `ChainAnalyzer`
 
 Analyzes render chains and cascade effects.
 
 ```typescript
-const analyzer = new ChainAnalyzer({ windowSize: 100 });
+const analyzer = new ChainAnalyzer({ windowSize: 16 });
+analyzer.on('chain', (chain) => console.log(chain.trigger, chain.chain.join(' -> ')));
 analyzer.addRender(renderInfo, parentName);
-const chains = analyzer.getChains();
+const path = analyzer.getComponentChain('Leaf'); // e.g. ['App', 'Ticker', 'Leaf']
 ```
+
+Chains need parent relationships. Renders recorded by the injected browser script carry
+`render.parent`, which `Scanner.addRender()` uses when no parent argument is given.
 
 #### `FixSuggester`
 
@@ -408,8 +431,8 @@ generateMarkdownReport(report);
 
 // Framework detection
 detectFramework(packageJsonPath?);
-detectFrameworkFromWindow(window);
-getFrameworkTips(framework);
+detectFrameworkFromWindow(); // browser only
+getFrameworkTips(framework, issues);
 
 // Formatting utilities
 formatDuration(ms);

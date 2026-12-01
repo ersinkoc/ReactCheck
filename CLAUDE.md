@@ -79,7 +79,7 @@ npm run demo:scan:webui # Scan demo with WebUI
 
 ## Implementation Notes
 
-- Puppeteer auto-installs if missing only in an interactive terminal outside CI, then restarts the process
+- Puppeteer auto-installs once if missing (interactive terminal outside CI only) into its own cache dir (src/server/puppeteer-loader.ts) and is loaded from there in-process; never restarts the CLI
 - Primary render detection via React DevTools global hook, falls back to direct fiber tree walking
 - Renders are batched (size: 10, delay: 100ms) to reduce WebSocket message frequency
 - Configuration via `.reactcheckrc.json` files

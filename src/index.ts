@@ -109,6 +109,8 @@ export {
   type ProxyOptions,
   type BrowserLaunchOptions,
   type BrowserEvents,
+  type PuppeteerPageLike,
+  type PuppeteerBrowserLike,
 } from './server/index.js';
 
 // Re-export browser modules (for injection script)

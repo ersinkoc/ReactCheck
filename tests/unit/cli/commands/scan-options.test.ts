@@ -1,8 +1,11 @@
 /**
  * Scan option merging, report format lists and puppeteer auto-install policy
  */
-import { describe, it, expect } from 'vitest';
-import { parseScanOptions, mergeScanOptions, canAutoInstall } from '../../../../src/cli/commands/scan.js';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { parseScanOptions, mergeScanOptions, canAutoInstall, installPuppeteer } from '../../../../src/cli/commands/scan.js';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parseArgs, validateArgs } from '../../../../src/cli/args.js';
 import { getDefaultConfig } from '../../../../src/cli/config.js';
 
@@ -102,3 +105,53 @@ describe('canAutoInstall', () => {
     expect(canAutoInstall({ REACTCHECK_NO_INSTALL: '1' }, true)).toBe(false);
   });
 });
+
+describe('installPuppeteer (1.3.1: no restart loop)', () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+  const setup = (availableAfterInstall: boolean, fail = false) => {
+    const installDir = join(mkdtempSync(join(tmpdir(), 'rc-install-')), 'puppeteer');
+    dirs.push(join(installDir, '..'));
+    const run = vi.fn((command: string, cwd: string) => {
+      if (fail) throw new Error('npm ERR! network');
+      return { command, cwd };
+    });
+    const isAvailable = vi.fn(async () => availableAfterInstall);
+    const lines: string[] = [];
+    return { installDir, run, isAvailable, lines, deps: { installDir, run, isAvailable, print: (l: string) => lines.push(l) } };
+  };
+
+  it('installs once into its own directory and continues in-process when puppeteer loads', async () => {
+    const t = setup(true);
+    await expect(installPuppeteer(t.deps)).resolves.toBe(true);
+    expect(t.run).toHaveBeenCalledTimes(1);
+    expect(t.run.mock.calls[0]![0]).toMatch(/^npm install puppeteer/);
+    expect(t.run.mock.calls[0]![1]).toBe(t.installDir);
+    expect(existsSync(join(t.installDir, 'package.json'))).toBe(true);
+    expect(JSON.parse(readFileSync(join(t.installDir, 'package.json'), 'utf8')).private).toBe(true);
+  });
+
+  it('gives up with instructions when puppeteer is still not loadable after one install', async () => {
+    const t = setup(false);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await expect(installPuppeteer(t.deps)).resolves.toBe(false);
+    expect(t.run).toHaveBeenCalledTimes(1);
+    expect(t.isAvailable).toHaveBeenCalledTimes(1);
+    error.mockRestore();
+    log.mockRestore();
+  });
+
+  it('reports a failed npm install', async () => {
+    const t = setup(true, true);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    await expect(installPuppeteer(t.deps)).resolves.toBe(false);
+    expect(t.isAvailable).not.toHaveBeenCalled();
+    error.mockRestore();
+    log.mockRestore();
+  });
+});
+

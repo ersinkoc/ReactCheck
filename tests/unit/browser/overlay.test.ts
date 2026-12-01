@@ -66,4 +66,16 @@ describe('Overlay', () => {
     expect(list!.textContent).toContain('<img src=x');
     overlay.destroy();
   });
+
+  it('colours renders with the configured thresholds instead of fixed 20/50', () => {
+    const at = (overlay: Overlay, renderCount: number): string =>
+      (overlay as unknown as { getSeverity: (r: unknown) => string }).getSeverity({
+        componentName: 'X', renderCount, renderTime: 0, phase: 'update', necessary: true, timestamp: 0,
+      });
+    const custom = new Overlay({ thresholds: { warning: 5, critical: 10 } });
+    expect([at(custom, 4), at(custom, 5), at(custom, 9), at(custom, 10)]).toEqual(['healthy', 'warning', 'warning', 'critical']);
+    // defaults match the scanner: a count at the threshold reaches it
+    const defaults = new Overlay();
+    expect([at(defaults, 19), at(defaults, 20), at(defaults, 50)]).toEqual(['healthy', 'warning', 'critical']);
+  });
 });

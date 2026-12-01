@@ -21,6 +21,8 @@ export {
   isPuppeteerAvailable,
   type BrowserLaunchOptions,
   type BrowserEvents,
+  type PuppeteerPageLike,
+  type PuppeteerBrowserLike,
 } from './browser.js';
 
 export {

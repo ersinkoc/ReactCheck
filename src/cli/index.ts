@@ -33,18 +33,31 @@ function printHelp(): void {
 }
 
 /**
+ * Build the boxed banner; every line has the same visible width
+ * @returns Banner text (with colour codes when colours are enabled)
+ */
+export function getBannerText(): string {
+  const title = 'ReactCheck';
+  const tagline = ' - Scan, diagnose, and fix React performance issues';
+  const inner = 3 + title.length + tagline.length + 3;
+  const blank = `║${' '.repeat(inner)}║`;
+  return [
+    '',
+    `${colors.cyan}╔${'═'.repeat(inner)}╗`,
+    blank,
+    `║   ${colors.bold}${title}${colors.reset}${colors.cyan}${tagline}   ║`,
+    blank,
+    `╚${'═'.repeat(inner)}╝${colors.reset}`,
+    '',
+  ].join('\n');
+}
+
+/**
  * Print banner
  */
 function printBanner(): void {
-  const banner = `
-${colors.cyan}╔═══════════════════════════════════════════════════════════╗
-║                                                               ║
-║   ${colors.bold}ReactCheck${colors.reset}${colors.cyan} - Scan, diagnose, and fix React performance   ║
-║                                                               ║
-╚═══════════════════════════════════════════════════════════════╝${colors.reset}
-`;
   // eslint-disable-next-line no-console
-  console.log(banner);
+  console.log(getBannerText());
 }
 
 /**
@@ -70,10 +83,8 @@ export class CLI {
   private wizardConfigToArgs(config: import('./interactive.js').WizardConfig): import('./args.js').ParsedArgs {
     const flags = new Map<string, string | boolean>();
 
-    // Set mode flags
-    if (config.mode === 'tui') {
-      flags.set('tui', true);
-    } else if (config.mode === 'webui') {
+    // Set mode flags (the TUI is the default in an interactive terminal)
+    if (config.mode === 'webui') {
       flags.set('webui', true);
       flags.set('webui-port', String(config.webuiPort));
     } else if (config.mode === 'headless') {

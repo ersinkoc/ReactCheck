@@ -546,6 +546,13 @@ describe('Fiber Utilities', () => {
       expect(info.renderTime).toBe(5);
     });
 
+    it('does not report a mount as a state change (1.3.1: made state-colocation fire for stateless children)', () => {
+      const fiber = createMockFiber({ type: function Leaf() {}, memoizedState: null });
+      const info = createRenderInfo(fiber, 'mount', null, undefined);
+      expect(info.changedState).toBeUndefined();
+      expect(info.necessary).toBe(true);
+    });
+
     it('should detect unnecessary render on update', () => {
       const fiber = createMockFiber({
         type: function TestComponent() {},

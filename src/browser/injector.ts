@@ -65,6 +65,9 @@ export class ReactCheckInjector {
   /** Window reference */
   private win: WindowWithReactDevTools;
 
+  /** React version last reported to the CLI in a `ready` message */
+  private reportedReactVersion: string = 'unknown';
+
   /**
    * Create the injector
    * @param win - Window object (defaults to the global window)
@@ -143,6 +146,15 @@ export class ReactCheckInjector {
    */
   private setupScannerEvents(): void {
     this.scanner.on('render', ({ render, element }) => {
+      // React usually loads after this script; report its version once known
+      // (before the socket opens, onopen reports the version instead)
+      if (this.reportedReactVersion.startsWith('unknown') && this.ws?.readyState === WebSocket.OPEN) {
+        const version = this.scanner.getReactVersion();
+        if (!version.startsWith('unknown')) {
+          this.sendReady();
+        }
+      }
+
       // Send to CLI
       this.send({ type: 'render', payload: render });
 
@@ -224,10 +236,7 @@ export class ReactCheckInjector {
         }
 
         // Send ready message with React version
-        this.send({
-          type: 'ready',
-          payload: { reactVersion: this.scanner.getReactVersion() },
-        });
+        this.sendReady();
 
         // Flush any queued messages (renders that happened before connection)
         this.flushMessageQueue();
@@ -368,6 +377,22 @@ export class ReactCheckInjector {
     if (config.highlightRenders !== undefined) {
       this.overlay.configure({ highlightRenders: config.highlightRenders });
     }
+
+    const thresholds = config.thresholds;
+    if (thresholds && Number.isFinite(thresholds.warning) && Number.isFinite(thresholds.critical)) {
+      this.overlay.configure({ thresholds: { warning: thresholds.warning, critical: thresholds.critical } });
+    }
+  }
+
+  /**
+   * Send a `ready` message with the React version detected so far
+   */
+  private sendReady(): void {
+    this.reportedReactVersion = this.scanner.getReactVersion();
+    this.send({
+      type: 'ready',
+      payload: { reactVersion: this.reportedReactVersion },
+    });
   }
 
   /**
