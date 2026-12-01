@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `typesVersions` for TypeScript projects with `moduleResolution: "node"`
+  (node10), which ignores `exports`: `@oxog/react-check/scanner`, `/chain`,
+  `/fix` and `/detect` now resolve to their type declarations there.
+- `"sideEffects": false`, so bundlers can drop unused exports of the library
+  entries (the CLI and the browser injection script are not imported by them).
+
+### Changed
+
+- `engines.node` is written as `>=18` (was `>=18.0.0`; same range).
+- Tooling: adopted oxog-standard (ESLint 10 with typescript-eslint type-checked
+  rules, TypeScript 5.9, tsup 8.5, publint and Are The Types Wrong in
+  `test:package`, managed CI and tag-triggered npm Trusted Publishing). Lint
+  fixes in the sources are type-only (`import()` type annotations became
+  `import type`); the declarations name `Socket` from `node:net` directly
+  instead of through a namespace import, and the built JavaScript is unchanged.
+
 ## [1.3.2] - 2026-12-01
 
 ### Fixed

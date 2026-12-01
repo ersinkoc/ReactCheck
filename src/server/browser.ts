@@ -6,6 +6,9 @@
 import { EventEmitter } from '../utils/event-emitter.js';
 import { Logger, LogLevel } from '../utils/logger.js';
 import { loadPuppeteer } from './puppeteer-loader.js';
+// Puppeteer types are used for the private fields only: the public declarations
+// must not import 'puppeteer', an optional peer dependency (TS2307 without it).
+import type { Browser, Page, PuppeteerNode } from 'puppeteer';
 
 const logger = new Logger({ prefix: 'browser', level: LogLevel.INFO });
 
@@ -51,11 +54,6 @@ export interface BrowserEvents {
   closed: void;
 }
 
-// Puppeteer types are used for the private fields only: the public declarations
-// must not import 'puppeteer', an optional peer dependency (TS2307 without it).
-type Browser = import('puppeteer').Browser;
-type Page = import('puppeteer').Page;
-type PuppeteerNode = import('puppeteer').PuppeteerNode;
 
 /**
  * The commonly used part of Puppeteer's `Page`, typed structurally so that the

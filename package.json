@@ -32,6 +32,22 @@
     "react-check": "./dist/cli.js",
     "reactcheck": "./dist/cli.js"
   },
+  "typesVersions": {
+    "*": {
+      "scanner": [
+        "./dist/scanner.d.ts"
+      ],
+      "chain": [
+        "./dist/chain.d.ts"
+      ],
+      "fix": [
+        "./dist/fix.d.ts"
+      ],
+      "detect": [
+        "./dist/detect.d.ts"
+      ]
+    }
+  },
   "exports": {
     ".": {
       "import": {
@@ -91,6 +107,7 @@
     "LICENSE",
     "CHANGELOG.md"
   ],
+  "sideEffects": false,
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
@@ -104,7 +121,7 @@
     "format:check": "prettier --check \"src/**/*.ts\"",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "check": "npm run lint && npm run typecheck && npm run build && npm run test:coverage",
-    "prepublishOnly": "npm run check && npm run test:package",
+    "prepublishOnly": "npm run check && npm run build && npm run test:package",
     "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
     "demo": "npm run demo:install && npm run demo:dev",
     "demo:install": "cd demo && npm install",
@@ -114,20 +131,23 @@
     "demo:scan:webui": "npm run build && node dist/cli.js scan http://localhost:5173 --webui"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=18"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@eslint/js": "^10.0.0",
     "@types/node": "^20.0.0",
     "@vitest/coverage-v8": "^4.1.12",
-    "eslint": "^9.0.0",
+    "eslint": "^10.0.0",
+    "globals": "^17.0.0",
     "happy-dom": "^21.0.4",
     "prettier": "^3.0.0",
+    "publint": "^0.3.25",
     "puppeteer": "^25.19.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "tsup": "^8.0.0",
-    "typescript": "^5.0.0",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^4.1.12"
   },

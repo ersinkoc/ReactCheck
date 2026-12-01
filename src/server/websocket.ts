@@ -5,6 +5,7 @@
 
 import { createServer, type Server, type IncomingMessage } from 'node:http';
 import { createHash } from 'node:crypto';
+import type { Socket } from 'node:net';
 import { EventEmitter } from '../utils/event-emitter.js';
 import type { BrowserMessage, CLIMessage } from '../types.js';
 
@@ -39,7 +40,7 @@ export class WebSocketClient extends EventEmitter<{
   pong: void;
 }> {
   /** Socket connection */
-  private socket: import('node:net').Socket;
+  private socket: Socket;
 
   /** Whether connection is open */
   private isOpen: boolean = true;
@@ -51,7 +52,7 @@ export class WebSocketClient extends EventEmitter<{
    * Create a new WebSocket client
    * @param socket - TCP socket
    */
-  constructor(socket: import('node:net').Socket) {
+  constructor(socket: Socket) {
     super();
     this.socket = socket;
     this.setupSocketHandlers();
@@ -324,7 +325,7 @@ export class WebSocketServer extends EventEmitter<WebSocketServerEvents> {
    */
   private setupServer(): void {
     this.server.on('upgrade', (req, socket, head) => {
-      this.handleUpgrade(req, socket as import('node:net').Socket, head);
+      this.handleUpgrade(req, socket as Socket, head);
     });
 
     this.server.on('error', (error) => {
@@ -342,7 +343,7 @@ export class WebSocketServer extends EventEmitter<WebSocketServerEvents> {
    * @param socket - TCP socket
    * @param head - Upgrade head
    */
-  private handleUpgrade(req: IncomingMessage, socket: import('node:net').Socket, head: Buffer): void {
+  private handleUpgrade(req: IncomingMessage, socket: Socket, head: Buffer): void {
     // Verify WebSocket upgrade
     const upgrade = req.headers['upgrade'];
     if (!upgrade || upgrade.toLowerCase() !== 'websocket') {

@@ -5,6 +5,7 @@
 
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createHash } from 'node:crypto';
+import type { Socket } from 'node:net';
 import { EventEmitter } from '../utils/event-emitter.js';
 import type { ComponentStats, SessionSummary, RenderChainInfo, RenderInfo } from '../types.js';
 import { generateDashboardHTML } from './dashboard.js';
@@ -66,10 +67,10 @@ interface WebUIServerEvents {
  * Dashboard WebSocket client
  */
 class DashboardClient {
-  private socket: import('node:net').Socket;
+  private socket: Socket;
   private isOpen: boolean = true;
 
-  constructor(socket: import('node:net').Socket) {
+  constructor(socket: Socket) {
     this.socket = socket;
     this.socket.on('close', () => {
       this.isOpen = false;
@@ -204,7 +205,7 @@ export class WebUIServer extends EventEmitter<WebUIServerEvents> {
       });
 
       this.server.on('upgrade', (req, socket) => {
-        this.handleUpgrade(req, socket as import('node:net').Socket);
+        this.handleUpgrade(req, socket as Socket);
       });
 
       this.server.on('error', (error: NodeJS.ErrnoException) => {
@@ -273,7 +274,7 @@ export class WebUIServer extends EventEmitter<WebUIServerEvents> {
   /**
    * Handle WebSocket upgrade
    */
-  private handleUpgrade(req: IncomingMessage, socket: import('node:net').Socket): void {
+  private handleUpgrade(req: IncomingMessage, socket: Socket): void {
     const key = req.headers['sec-websocket-key'];
     if (!key) {
       socket.destroy();
@@ -322,7 +323,7 @@ export class WebUIServer extends EventEmitter<WebUIServerEvents> {
    */
   private handleClientData(
     client: DashboardClient,
-    socket: import('node:net').Socket,
+    socket: Socket,
     data: Buffer
   ): void {
     if (data.length < 2) return;

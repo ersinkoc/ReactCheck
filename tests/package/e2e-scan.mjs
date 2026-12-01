@@ -72,12 +72,21 @@ const checkChains = (report, label) => {
   if (leaf.parent !== 'Ticker') throw new Error(`${label}: Leaf parent should be Ticker, got ${leaf.parent}`);
 };
 
+// A free port for the CLI's WebSocket server (no fixed port: other processes may hold it)
+const freePort = await new Promise((resolve, reject) => {
+  const probe = createServer();
+  probe.on('error', reject);
+  probe.listen(0, () => {
+    const { port } = probe.address();
+    probe.close(() => resolve(port));
+  });
+});
 const out = mkdtempSync(join(tmpdir(), 'react-check-e2e-'));
 try {
   const bin = join(process.cwd(), 'node_modules', '.bin', 'react-check');
   // Async spawn: this process serves the page, so it must not block while the CLI runs
   const r = await new Promise((resolve, reject) => {
-    const child = spawn(bin, [url, '--silent', '--headless', '--duration', '3', '--port', '3311', '--format', 'json', '--output', out], {
+    const child = spawn(bin, [url, '--silent', '--headless', '--duration', '3', '--port', String(freePort), '--format', 'json', '--output', out], {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let stdout = '';

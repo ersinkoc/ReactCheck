@@ -3,12 +3,12 @@
  * @packageDocumentation
  */
 
-import { parseArgs, validateArgs, getHelpText } from './args.js';
+import { parseArgs, validateArgs, getHelpText, type ParsedArgs } from './args.js';
 import { runScanCommand } from './commands/scan.js';
 import { runInitCommand } from './commands/init.js';
 import { runDetectCommand } from './commands/detect.js';
 import { runReportCommand } from './commands/report.js';
-import { runInteractiveWizard } from './interactive.js';
+import { runInteractiveWizard, type WizardConfig } from './interactive.js';
 import { Logger, LogLevel } from '../utils/logger.js';
 import { colors, semantic } from '../utils/colors.js';
 import { VERSION } from '../version.js';
@@ -80,7 +80,7 @@ export class CLI {
    * @param config - Wizard configuration
    * @returns Parsed arguments for scan command
    */
-  private wizardConfigToArgs(config: import('./interactive.js').WizardConfig): import('./args.js').ParsedArgs {
+  private wizardConfigToArgs(config: WizardConfig): ParsedArgs {
     const flags = new Map<string, string | boolean>();
 
     // Set mode flags (the TUI is the default in an interactive terminal)

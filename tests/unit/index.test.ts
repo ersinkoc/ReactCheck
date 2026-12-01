@@ -10,8 +10,9 @@
 
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
+import type * as ReactCheckModule from '../../src/index.js';
 
-let ReactCheck: typeof import('../../src/index.js');
+let ReactCheck: typeof ReactCheckModule;
 
 describe('ReactCheck Main Module', () => {
   beforeAll(async () => {

@@ -1,6 +1,6 @@
 // Smoke test: the installed `react-check` / `reactcheck` bins work without a browser.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -52,4 +52,5 @@ const files = readdirSync(join(dir, 'out')).sort();
 assert(files.join() === 'scan.html,scan.md', `report should write scan.html and scan.md, got ${files}`, r);
 assert(readFileSync(join(dir, 'out', 'scan.html'), 'utf8').includes('App'), 'HTML report should list components', r);
 
+rmSync(dir, { recursive: true, force: true });
 console.log('CLI smoke ok');
