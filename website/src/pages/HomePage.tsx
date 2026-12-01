@@ -13,7 +13,6 @@ import {
   Terminal,
   GitBranch,
   CheckCircle2,
-  XCircle,
   Sparkles,
   Code2,
   Cpu,
@@ -79,61 +78,25 @@ const StepCard = memo(function StepCard({ step, title, description, code, index 
   );
 });
 
-// Memoized comparison row
-interface ComparisonRowProps {
-  feature: string;
-  reactcheck: boolean;
-  others: boolean;
-  index: number;
-}
-
-const ComparisonRow = memo(function ComparisonRow({ feature, reactcheck, others, index }: ComparisonRowProps) {
-  return (
-    <tr className={index % 2 === 0 ? 'bg-background' : 'bg-card/50'}>
-      <td className="px-6 py-4 text-sm">{feature}</td>
-      <td className="px-6 py-4 text-center">
-        {reactcheck ? (
-          <CheckCircle2 className="w-5 h-5 text-healthy mx-auto" />
-        ) : (
-          <XCircle className="w-5 h-5 text-critical mx-auto" />
-        )}
-      </td>
-      <td className="px-6 py-4 text-center">
-        {others ? (
-          <CheckCircle2 className="w-5 h-5 text-muted-foreground mx-auto" />
-        ) : (
-          <XCircle className="w-5 h-5 text-critical/50 mx-auto" />
-        )}
-      </td>
-    </tr>
-  );
-});
-
 const terminalLines = [
   { type: 'command' as const, text: 'npx @oxog/react-check localhost:3000' },
   { type: 'empty' as const, text: '' },
-  { type: 'output' as const, text: '<span style="color: #3b82f6;">ReactCheck v1.1.3</span>' },
-  { type: 'output' as const, text: 'Starting browser...' },
-  { type: 'output' as const, text: '<span style="color: #22c55e;">✓</span> Connected to localhost:3000' },
-  { type: 'output' as const, text: '<span style="color: #22c55e;">✓</span> React 18.2.0 detected' },
-  { type: 'output' as const, text: '<span style="color: #22c55e;">✓</span> Scanner injected' },
-  { type: 'empty' as const, text: '' },
-  { type: 'output' as const, text: '<span style="color: #eab308;">Scanning...</span> Press q to stop' },
-  { type: 'empty' as const, text: '' },
-  { type: 'output' as const, text: '┌─ <span style="color: #3b82f6;">ReactCheck</span> ──────────────────────────────────────┐' },
-  { type: 'output' as const, text: '│ Target: localhost:3000 | Session: 0m 12s | FPS: 58   │' },
-  { type: 'output' as const, text: '├─────────────────────────────────────────────────────┤' },
-  { type: 'output' as const, text: '│ <span style="color: #ef4444;">CRITICAL (2)</span>                                        │' },
-  { type: 'output' as const, text: '│ ├── ProductCard       <span style="color: #ef4444;">127 renders</span>  (expected: 12)  │' },
-  { type: 'output' as const, text: '│ └── SearchInput        <span style="color: #ef4444;">89 renders</span>  (debounce)      │' },
-  { type: 'output' as const, text: '│                                                     │' },
-  { type: 'output' as const, text: '│ <span style="color: #eab308;">WARNING (5)</span>                                         │' },
-  { type: 'output' as const, text: '│ ├── Header             <span style="color: #eab308;">23 renders</span>                  │' },
-  { type: 'output' as const, text: '│ └── ... 4 more                                      │' },
-  { type: 'output' as const, text: '│                                                     │' },
-  { type: 'output' as const, text: '│ <span style="color: #22c55e;">HEALTHY (36)</span>                                        │' },
-  { type: 'output' as const, text: '│ └── 36 components performing well                   │' },
-  { type: 'output' as const, text: '└─────────────────────────────────────────────────────┘' },
+  { type: 'output' as const, text: '╭─ <span style="color: #3b82f6;">ReactCheck</span> ──────────────────────────────────────────' },
+  { type: 'output' as const, text: '│⠦ Scanning  Target: http://localhost:3000  Duration: 4.0s' },
+  { type: 'output' as const, text: '│FPS: 60 FPS  Components: 7  Renders: 309' },
+  { type: 'output' as const, text: '├────────────────────────────────────────────────────────' },
+  { type: 'output' as const, text: '│<span style="color: #ef4444;">🔴 Critical: 2</span>  <span style="color: #eab308;">🟡 Warning: 2</span>  <span style="color: #22c55e;">🟢 Healthy: 3</span>' },
+  { type: 'output' as const, text: '│' },
+  { type: 'output' as const, text: '│▶ 🔴 ProductCard <span style="color: #ef4444;">[183 renders]</span>' },
+  { type: 'output' as const, text: '│  🔴 ProductList <span style="color: #ef4444;">[61 renders]</span>' },
+  { type: 'output' as const, text: '│  🟡 SearchBox <span style="color: #eab308;">[31 renders]</span>' },
+  { type: 'output' as const, text: '│  🟡 SearchInput <span style="color: #eab308;">[31 renders]</span>' },
+  { type: 'output' as const, text: '│  🟢 App <span style="color: #22c55e;">[1 renders]</span>' },
+  { type: 'output' as const, text: '│  🟢 Header <span style="color: #22c55e;">[1 renders]</span>' },
+  { type: 'output' as const, text: '│  🟢 Footer <span style="color: #22c55e;">[1 renders]</span>' },
+  { type: 'output' as const, text: '├────────────────────────────────────────────────────────' },
+  { type: 'output' as const, text: '│[j/k] Navigate  [Enter] Details  [f] Fix  [c] Chain  [o]' },
+  { type: 'output' as const, text: '╰────────────────────────────────────────────────────────' },
 ];
 
 const features = [
@@ -149,23 +112,23 @@ const features = [
   },
   {
     icon: Search,
-    title: 'Deep Analysis',
-    description: 'Detect render chains, cascading updates, and identify root causes.',
+    title: 'Unnecessary Renders',
+    description: 'Each render is compared with the previous committed fiber, so renders where neither props nor state changed are flagged.',
   },
   {
     icon: Wrench,
-    title: 'Actionable Fixes',
-    description: 'Get copy-paste code snippets to fix issues immediately.',
+    title: 'Fix Suggestions',
+    description: 'Six rules suggest React.memo, useMemo, useCallback, context splitting, state colocation or component extraction, with before/after code.',
   },
   {
     icon: Cpu,
-    title: 'Zero Config',
-    description: 'Works with any React app. No code changes or setup required.',
+    title: 'No Code Changes',
+    description: 'Hooks into React through the DevTools global hook. Works with React 16.8+ development and production builds.',
   },
   {
     icon: BarChart3,
     title: 'CI/CD Ready',
-    description: 'Generate JSON/HTML reports and fail builds on performance regressions.',
+    description: 'Writes HTML, JSON and Markdown reports and exits with code 1 when critical issues are found.',
   },
   {
     icon: Code2,
@@ -194,7 +157,8 @@ const ProductCard = memo(function ProductCard({
   product,
   onAddToCart
 }) {
-  // Only re-renders when props change
+  // Skips re-renders while props are shallow-equal
+  // (pass a stable onAddToCart, e.g. from useCallback)
   return (
     <div className="product-card">
       <img src={product.image} />
@@ -208,17 +172,6 @@ const ProductCard = memo(function ProductCard({
 });`,
 };
 
-const comparisonData = [
-  { feature: 'Zero dependencies', reactcheck: true, others: false },
-  { feature: 'CLI with interactive TUI', reactcheck: true, others: false },
-  { feature: 'Real-time WebUI dashboard', reactcheck: true, others: false },
-  { feature: 'Actionable fix suggestions', reactcheck: true, others: false },
-  { feature: 'Render chain detection', reactcheck: true, others: false },
-  { feature: 'CI/CD integration', reactcheck: true, others: true },
-  { feature: 'Works without code changes', reactcheck: true, others: false },
-  { feature: 'Programmatic API', reactcheck: true, others: true },
-];
-
 const steps = [
   {
     step: '01',
@@ -230,19 +183,19 @@ const steps = [
     step: '02',
     title: 'Diagnose',
     description: 'See which components re-render excessively and understand the render chains.',
-    code: 'ProductCard: 127 renders (expected: 12)',
+    code: '🔴 ProductCard [183 renders]',
   },
   {
     step: '03',
     title: 'Fix',
-    description: 'Get specific, copy-paste code fixes for each performance issue found.',
-    code: 'const ProductCard = memo(ProductCard);',
+    description: 'Run with --fix (or press f in the TUI) to see which fix applies and a before/after code template.',
+    code: 'export default memo(ProductCard);',
   },
 ];
 
 // Memoize beforeAfterCode files to prevent object recreation
-const beforeFiles = [{ name: 'ProductCard.tsx', language: 'typescript', code: beforeAfterCode.before }];
-const afterFiles = [{ name: 'ProductCard.tsx', language: 'typescript', code: beforeAfterCode.after }];
+const beforeFiles = [{ name: 'ProductCard.jsx', language: 'jsx', code: beforeAfterCode.before }];
+const afterFiles = [{ name: 'ProductCard.jsx', language: 'jsx', code: beforeAfterCode.after }];
 
 export const HomePage = memo(function HomePage() {
   return (
@@ -267,7 +220,7 @@ export const HomePage = memo(function HomePage() {
             >
               <Badge variant="secondary" className="mb-4">
                 <Sparkles className="w-3 h-3 mr-1" />
-                Zero dependencies • MIT License
+                No runtime dependencies • MIT License
               </Badge>
 
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold mb-6 leading-tight">
@@ -277,7 +230,7 @@ export const HomePage = memo(function HomePage() {
               </h1>
 
               <p className="text-xl text-muted-foreground mb-8 max-w-lg">
-                Scan any React app, detect unnecessary re-renders, and get actionable fix suggestions with ready-to-use code.
+                Scan any React app, detect unnecessary re-renders, and get fix suggestions with before/after code.
               </p>
 
               <div className="flex flex-col sm:flex-row gap-4 mb-8">
@@ -307,7 +260,7 @@ export const HomePage = memo(function HomePage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-healthy" />
-                  Works with any framework
+                  Any React 16.8+ app
                 </div>
               </div>
             </motion.div>
@@ -407,7 +360,7 @@ export const HomePage = memo(function HomePage() {
               From problem to solution in seconds
             </h2>
             <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-              ReactCheck doesn't just find problems—it shows you exactly how to fix them with ready-to-use code.
+              Every suggestion names the component, the likely cause and the pattern to apply, with a before/after code template.
             </p>
           </motion.div>
 
@@ -419,11 +372,11 @@ export const HomePage = memo(function HomePage() {
             >
               <div className="flex items-center gap-2 mb-3">
                 <Badge variant="critical">Before</Badge>
-                <span className="text-sm text-muted-foreground">127 renders detected</span>
+                <span className="text-sm text-muted-foreground">Re-renders whenever its parent does</span>
               </div>
               <IDEWindow
                 files={beforeFiles}
-                title="VS Code — ProductCard.tsx"
+                title="VS Code — ProductCard.jsx"
                 highlightLines={[1, 2]}
               />
             </motion.div>
@@ -436,62 +389,15 @@ export const HomePage = memo(function HomePage() {
             >
               <div className="flex items-center gap-2 mb-3">
                 <Badge variant="healthy">After</Badge>
-                <span className="text-sm text-muted-foreground">12 renders (optimized)</span>
+                <span className="text-sm text-muted-foreground">Skips renders while its props are equal</span>
               </div>
               <IDEWindow
                 files={afterFiles}
-                title="VS Code — ProductCard.tsx"
+                title="VS Code — ProductCard.jsx"
                 highlightLines={[1, 3]}
               />
             </motion.div>
           </div>
-        </div>
-      </section>
-
-      {/* Comparison Section */}
-      <section className="py-24">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-16"
-          >
-            <Badge variant="secondary" className="mb-4">Comparison</Badge>
-            <h2 className="text-3xl sm:text-4xl font-bold mb-4">
-              Why choose ReactCheck?
-            </h2>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="max-w-3xl mx-auto"
-          >
-            <div className="rounded-xl border border-border overflow-hidden">
-              <table className="w-full">
-                <thead>
-                  <tr className="bg-card">
-                    <th className="px-6 py-4 text-left text-sm font-semibold">Feature</th>
-                    <th className="px-6 py-4 text-center text-sm font-semibold text-primary">ReactCheck</th>
-                    <th className="px-6 py-4 text-center text-sm font-semibold text-muted-foreground">Others</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {comparisonData.map((row, index) => (
-                    <ComparisonRow
-                      key={row.feature}
-                      feature={row.feature}
-                      reactcheck={row.reactcheck}
-                      others={row.others}
-                      index={index}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </motion.div>
         </div>
       </section>
 
@@ -508,7 +414,7 @@ export const HomePage = memo(function HomePage() {
               Ready to speed up your React app?
             </h2>
             <p className="text-muted-foreground text-lg mb-8">
-              Start finding and fixing performance issues in under a minute. No signup required.
+              Point it at your dev server. No signup, no code changes.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link to="/docs">

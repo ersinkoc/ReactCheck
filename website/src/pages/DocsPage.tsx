@@ -26,8 +26,7 @@ const sidebarSections: SidebarSection[] = [
     title: 'Concepts',
     items: [
       { name: 'How It Works', href: '#how-it-works' },
-      { name: 'Render Detection', href: '#render-detection' },
-      { name: 'Severity Levels', href: '#severity-levels' },
+      { name: 'Severity Levels', href: '#output' },
     ],
   },
   {
@@ -43,37 +42,54 @@ const sidebarSections: SidebarSection[] = [
 const quickStartTerminal = [
   { type: 'command' as const, text: 'npx @oxog/react-check localhost:3000' },
   { type: 'empty' as const, text: '' },
-  { type: 'output' as const, text: '<span style="color: #3b82f6;">ReactCheck v1.1.3</span>' },
-  { type: 'output' as const, text: 'Starting browser...' },
-  { type: 'output' as const, text: '<span style="color: #22c55e;">✓</span> Connected to localhost:3000' },
-  { type: 'output' as const, text: '<span style="color: #22c55e;">✓</span> React 18.2.0 detected' },
+  { type: 'output' as const, text: '╭─ <span style="color: #3b82f6;">ReactCheck</span> ──────────────────────────────────────────' },
+  { type: 'output' as const, text: '│⠦ Scanning  Target: http://localhost:3000  Duration: 4.0s' },
+  { type: 'output' as const, text: '│FPS: 60 FPS  Components: 7  Renders: 309' },
 ];
 
-const configCode = `// reactcheck.config.js
+const tuiFrame = [
+  '╭─ ReactCheck ───────────────────────────────────────────╮',
+  '│⠦ Scanning  Target: http://localhost:3000  Duration: 4.0s│',
+  '│FPS: 60 FPS  Components: 7  Renders: 309                │',
+  '├────────────────────────────────────────────────────────┤',
+  '│🔴 Critical: 2  🟡 Warning: 2  🟢 Healthy: 3            │',
+  '│                                                        │',
+  '│▶ 🔴 ProductCard [183 renders]                          │',
+  '│  🔴 ProductList [61 renders]                           │',
+  '│  🟡 SearchBox [31 renders]                             │',
+  '│  🟡 SearchInput [31 renders]                           │',
+  '│  🟢 App [1 renders]                                    │',
+  '│  🟢 Header [1 renders]                                 │',
+  '│  🟢 Footer [1 renders]                                 │',
+  '├────────────────────────────────────────────────────────┤',
+  '│[j/k] Navigate  [Enter] Details  [f] Fix  [c] Chain  [o]│',
+  '╰────────────────────────────────────────────────────────╯',
+];
+
+const configCode = `/** @type {import('@oxog/react-check').ReactCheckConfig} */
 export default {
+  // Component name patterns (* and ?)
+  include: [],
+  exclude: ['DebugPanel', '*Provider'],
+
   // Severity thresholds
-  threshold: 10,      // Warning threshold
-  critical: 50,       // Critical threshold
-
-  // Scan duration (seconds, 0 for infinite)
-  duration: 30,
-
-  // Component filtering
-  include: ['*'],
-  exclude: ['Provider', '*Context', '*Wrapper'],
-
-  // Browser settings
-  browser: {
-    headless: true,
-    viewport: { width: 1280, height: 720 }
+  thresholds: {
+    critical: 50, // render count for critical severity
+    warning: 20,  // render count for warning severity
+    fps: 30,      // FPS drop threshold
   },
 
-  // Output settings
-  output: {
-    format: 'json',
-    path: './reports/reactcheck.json'
-  }
-}`;
+  // Report settings (used when reports are written)
+  report: {
+    formats: ['html', 'json'],
+    output: './reactcheck-reports',
+  },
+
+  // Fix-suggestion rules: 'off' disables a rule
+  rules: {
+    'state-too-high': 'off',
+  },
+};`;
 
 export function DocsPage() {
   return (
@@ -133,7 +149,7 @@ npm install -D @oxog/react-check`}
 
               <div className="mt-6 p-4 rounded-lg bg-primary/10 border border-primary/20">
                 <p className="text-sm">
-                  <strong className="text-primary">Note:</strong> ReactCheck requires Node.js 18+ and uses Puppeteer for browser automation. Puppeteer will download a browser on first run.
+                  <strong className="text-primary">Note:</strong> ReactCheck requires Node.js 18+. Scanning a URL launches Chrome through Puppeteer, an optional peer dependency: install it next to ReactCheck (<code className="px-1 bg-card rounded">npm install -D @oxog/react-check puppeteer</code>). Without it the CLI offers to install it in an interactive terminal; in CI, without a TTY or with <code className="px-1 bg-card rounded">REACTCHECK_NO_INSTALL=1</code> it exits with code 2. <code className="px-1 bg-card rounded">--proxy</code> mode works without Puppeteer.
                 </p>
               </div>
             </section>
@@ -174,7 +190,7 @@ npm install -D @oxog/react-check`}
                 <div>
                   <p className="text-sm font-medium mb-2 text-muted-foreground">4. View results</p>
                   <p className="text-muted-foreground">
-                    Press <kbd className="px-2 py-1 bg-card rounded border border-border text-xs">q</kbd> to stop and see the full report with fix suggestions.
+                    Press <kbd className="px-2 py-1 bg-card rounded border border-border text-xs">q</kbd> to stop. ReactCheck prints a summary; add <code className="px-1 bg-card rounded">--fix</code> to print fix suggestions and <code className="px-1 bg-card rounded">--report</code> to write HTML, JSON and Markdown reports.
                   </p>
                 </div>
               </div>
@@ -184,45 +200,30 @@ npm install -D @oxog/react-check`}
             <section id="output" className="mb-16 scroll-mt-20">
               <h2 className="text-2xl font-bold mb-4">Understanding the Output</h2>
               <p className="text-muted-foreground mb-6">
-                ReactCheck displays a real-time dashboard showing component render counts and severity.
+                In an interactive terminal ReactCheck shows a live TUI with render counts and severity per component (captured from a real scan):
               </p>
 
-              <div className="rounded-lg border border-border overflow-hidden bg-card p-6 font-mono text-sm">
-                <div className="space-y-1">
-                  <div className="text-muted-foreground">┌─ <span className="text-primary">ReactCheck</span> ──────────────────────────────────────┐</div>
-                  <div className="text-muted-foreground">│ Target: localhost:3000 | Session: 0m 12s | FPS: 58   │</div>
-                  <div className="text-muted-foreground">├─────────────────────────────────────────────────────┤</div>
-                  <div className="text-muted-foreground">│ <span className="text-critical">CRITICAL (2)</span>                                        │</div>
-                  <div className="text-muted-foreground">│ ├── ProductCard       <span className="text-critical">127 renders</span>  (expected: 12)  │</div>
-                  <div className="text-muted-foreground">│ └── SearchInput        <span className="text-critical">89 renders</span>  (debounce)      │</div>
-                  <div className="text-muted-foreground">│                                                     │</div>
-                  <div className="text-muted-foreground">│ <span className="text-warning">WARNING (5)</span>                                         │</div>
-                  <div className="text-muted-foreground">│ ├── Header             <span className="text-warning">23 renders</span>                  │</div>
-                  <div className="text-muted-foreground">│ └── ... 4 more                                      │</div>
-                  <div className="text-muted-foreground">│                                                     │</div>
-                  <div className="text-muted-foreground">│ <span className="text-healthy">HEALTHY (36)</span>                                        │</div>
-                  <div className="text-muted-foreground">│ └── 36 components performing well                   │</div>
-                  <div className="text-muted-foreground">└─────────────────────────────────────────────────────┘</div>
-                </div>
+              <div className="rounded-lg border border-border overflow-x-auto bg-card p-6 font-mono text-sm">
+                <pre className="text-muted-foreground leading-relaxed">{tuiFrame.join('\n')}</pre>
               </div>
 
               <div className="mt-6 grid sm:grid-cols-3 gap-4">
                 <div className="p-4 rounded-lg bg-critical/10 border border-critical/20">
                   <Badge variant="critical" className="mb-2">Critical</Badge>
                   <p className="text-sm text-muted-foreground">
-                    Renders exceed critical threshold. Immediate action recommended.
+                    Render count reached the critical threshold (default 50).
                   </p>
                 </div>
                 <div className="p-4 rounded-lg bg-warning/10 border border-warning/20">
                   <Badge variant="warning" className="mb-2">Warning</Badge>
                   <p className="text-sm text-muted-foreground">
-                    Renders above normal but below critical. Review when possible.
+                    Render count reached the warning threshold (default 20).
                   </p>
                 </div>
                 <div className="p-4 rounded-lg bg-healthy/10 border border-healthy/20">
                   <Badge variant="healthy" className="mb-2">Healthy</Badge>
                   <p className="text-sm text-muted-foreground">
-                    Component is performing well within expected parameters.
+                    Render count below the warning threshold.
                   </p>
                 </div>
               </div>
@@ -232,7 +233,7 @@ npm install -D @oxog/react-check`}
             <section id="webui-dashboard" className="mb-16 scroll-mt-20">
               <h2 className="text-2xl font-bold mb-4">WebUI Dashboard</h2>
               <p className="text-muted-foreground mb-6">
-                ReactCheck includes a real-time web dashboard that opens in your browser alongside the TUI.
+                <code className="px-1 bg-card rounded">--webui</code> serves a live dashboard (default port 3199) and opens it in your default browser. The TUI is not shown in WebUI mode; Puppeteer still opens the target page.
               </p>
 
               <CodeBlock
@@ -247,10 +248,10 @@ npx @oxog/react-check scan --webui --webui-port 8080 http://localhost:3000`}
 
               <div className="mt-6 grid sm:grid-cols-2 gap-4">
                 {[
-                  { title: 'Live Summary', desc: 'Real-time component, render, and FPS counts' },
-                  { title: 'Component Table', desc: 'Sortable and filterable component list' },
-                  { title: 'Render Events', desc: 'Live stream of render events as they occur' },
-                  { title: 'Render Chains', desc: 'Visualization of cascade render chains' },
+                  { title: 'Live Summary', desc: 'Components, renders, critical/warning/healthy counts and FPS' },
+                  { title: 'Component Table', desc: 'Sortable, searchable list with renders, unnecessary renders and avg time' },
+                  { title: 'Live Events', desc: 'Stream of render events as they arrive' },
+                  { title: 'Export', desc: 'Download the current dashboard state as JSON' },
                 ].map((item) => (
                   <div key={item.title} className="p-4 rounded-lg bg-card border border-border">
                     <h4 className="font-semibold text-primary mb-1">{item.title}</h4>
@@ -269,10 +270,10 @@ npx @oxog/react-check scan --webui --webui-port 8080 http://localhost:3000`}
 
               <div className="grid sm:grid-cols-2 gap-4 mb-6">
                 {[
-                  { title: 'Flash Effect', desc: 'Components flash with colored background on each render' },
-                  { title: 'Border Highlight', desc: 'Pulsing border shows render boundaries' },
-                  { title: 'Render Badges', desc: 'Small badges show component name and render count' },
-                  { title: 'Severity Colors', desc: 'Critical (red), Warning (yellow), Healthy (green)' },
+                  { title: 'Render Outline', desc: 'Each rendered component gets a colored outline that fades out after about 2 seconds' },
+                  { title: 'Labels', desc: 'Component name and a render counter that bumps on every render' },
+                  { title: 'Severity Colors', desc: 'Color by render count (over 20 / over 50) and a separate color for unnecessary renders' },
+                  { title: 'Toolbar', desc: 'Draggable panel with overview, components, chains and settings tabs' },
                 ].map((item) => (
                   <div key={item.title} className="p-4 rounded-lg bg-card border border-border">
                     <h4 className="font-semibold text-primary mb-1">{item.title}</h4>
@@ -343,21 +344,21 @@ npx @oxog/react-check scan --webui --webui-port 8080 http://localhost:3000`}
                   <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">1</div>
                   <div>
                     <h4 className="font-semibold">Browser Launch</h4>
-                    <p className="text-muted-foreground">ReactCheck launches a Chromium browser and navigates to your app.</p>
+                    <p className="text-muted-foreground">ReactCheck starts a local WebSocket server (port 3099), launches Chrome through Puppeteer and injects its browser script before the page's own scripts run.</p>
                   </div>
                 </li>
                 <li className="flex gap-4">
                   <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">2</div>
                   <div>
                     <h4 className="font-semibold">React Detection</h4>
-                    <p className="text-muted-foreground">It detects React's presence and version using DevTools hooks.</p>
+                    <p className="text-muted-foreground">The script installs (or wraps) React's DevTools global hook, so React reports every commit to it. No changes to your code are needed.</p>
                   </div>
                 </li>
                 <li className="flex gap-4">
                   <div className="flex-shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">3</div>
                   <div>
                     <h4 className="font-semibold">Render Monitoring</h4>
-                    <p className="text-muted-foreground">A lightweight script hooks into React's reconciler to track every component render.</p>
+                    <p className="text-muted-foreground">For each commit only the fibers that actually rendered are counted; a render is marked unnecessary when neither props nor state changed compared to the previous committed fiber.</p>
                   </div>
                 </li>
                 <li className="flex gap-4">
@@ -377,7 +378,7 @@ npx @oxog/react-check scan --webui --webui-port 8080 http://localhost:3000`}
                 Configuration
               </h2>
               <p className="text-muted-foreground mb-6">
-                Create a <code className="px-2 py-1 bg-card rounded border border-border text-sm">reactcheck.config.js</code> file in your project root for persistent configuration.
+                <code className="px-2 py-1 bg-card rounded border border-border text-sm">react-check init</code> creates a <code className="px-2 py-1 bg-card rounded border border-border text-sm">reactcheck.config.js</code>. ReactCheck looks for <code className="px-1 bg-card rounded">reactcheck.config.&#123;js,mjs,cjs,json&#125;</code>, <code className="px-1 bg-card rounded">.reactcheckrc</code>, <code className="px-1 bg-card rounded">.reactcheckrc.js</code> or <code className="px-1 bg-card rounded">.reactcheckrc.json</code> in the current directory and its parents, or uses <code className="px-1 bg-card rounded">--config &lt;path&gt;</code>.
               </p>
 
               <IDEWindow
@@ -388,24 +389,34 @@ npx @oxog/react-check scan --webui --webui-port 8080 http://localhost:3000`}
                 }]}
                 title="VS Code — reactcheck.config.js"
               />
+              <p className="text-sm text-muted-foreground mt-4">
+                Rule ids: <code className="px-1 bg-card rounded">unnecessary-rerenders-memo</code>, <code className="px-1 bg-card rounded">expensive-computation-memo</code>, <code className="px-1 bg-card rounded">function-prop-stability</code>, <code className="px-1 bg-card rounded">context-over-subscription</code>, <code className="px-1 bg-card rounded">state-too-high</code>, <code className="px-1 bg-card rounded">extract-heavy-child</code>. See <Link to="/fixes" className="text-primary hover:underline">Fix Suggestions</Link>.
+              </p>
             </section>
 
             {/* Severity Levels */}
-            <section id="severity-levels" className="mb-16 scroll-mt-20">
-              <h2 className="text-2xl font-bold mb-4">Severity Levels</h2>
+            <section id="thresholds" className="mb-16 scroll-mt-20">
+              <h2 className="text-2xl font-bold mb-4">Thresholds</h2>
               <p className="text-muted-foreground mb-6">
-                Configure thresholds to match your application's performance requirements.
+                A component becomes a warning at 20 renders and critical at 50 by default. Override them per run (flags win over the config file, which wins over the defaults). The critical threshold must be greater than the warning threshold.
               </p>
 
               <CodeBlock
                 code={`# Strict thresholds for performance-critical apps
-npx @oxog/react-check --threshold 5 --critical 25 localhost:3000
+npx @oxog/react-check localhost:3000 --threshold-warning 5 --threshold-critical 25
 
 # Relaxed thresholds for dashboard apps
-npx @oxog/react-check --threshold 50 --critical 200 localhost:3000`}
+npx @oxog/react-check localhost:3000 --threshold-warning 50 --threshold-critical 200`}
                 language="bash"
                 showLineNumbers={false}
               />
+            </section>
+
+            <section id="filtering" className="mb-16 scroll-mt-20">
+              <h2 className="text-2xl font-bold mb-4">Filtering</h2>
+              <p className="text-muted-foreground">
+                <code className="px-1 bg-card rounded">include</code> and <code className="px-1 bg-card rounded">exclude</code> in the config file (or the <code className="px-1 bg-card rounded">createScanner()</code> / <code className="px-1 bg-card rounded">quickScan()</code> options) take component-name patterns: <code className="px-1 bg-card rounded">*</code> matches any characters, <code className="px-1 bg-card rounded">?</code> exactly one, and the whole name must match. An empty <code className="px-1 bg-card rounded">include</code> tracks every component. There are no command-line flags for filtering.
+              </p>
             </section>
 
             {/* Next Steps */}
