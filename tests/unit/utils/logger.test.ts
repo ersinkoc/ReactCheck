@@ -2,14 +2,14 @@
  * Tests for Logger
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { Logger, LogLevel, parseLogLevel, logger } from '../../../src/utils/logger.js';
 
 describe('Logger', () => {
   let mockOutput: {
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
+    log: Mock<(message: string) => void>;
+    warn: Mock<(message: string) => void>;
+    error: Mock<(message: string) => void>;
   };
 
   beforeEach(() => {

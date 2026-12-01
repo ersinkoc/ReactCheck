@@ -37,17 +37,13 @@ export default defineConfig({
         functions: 98.5,
         statements: 98.5,
       },
-      all: true,
       clean: true,
     },
     testTimeout: 10000,
     hookTimeout: 10000,
     teardownTimeout: 5000,
     pool: 'forks',
-    poolOptions: {
-      forks: {
-        singleFork: true,
-      },
-    },
+    // Test files run one at a time in a single worker (was poolOptions.forks.singleFork).
+    maxWorkers: 1,
   },
 });

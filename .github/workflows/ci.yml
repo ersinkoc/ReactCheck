@@ -25,9 +25,13 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: npm
       - run: npm ci
+      # vitest 4 and the lint toolchain need Node 20+; Node 18 runs the package smoke tests.
       - run: npm run lint
+        if: matrix.node-version != '18.x'
       - run: npm run typecheck
+        if: matrix.node-version != '18.x'
       # The proxy tests load the built browser script (dist/browser-inject.global.js)
       - run: npm run build
       - run: npm run test:coverage
+        if: matrix.node-version != '18.x'
       - run: npm run test:package
