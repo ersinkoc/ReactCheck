@@ -25,49 +25,31 @@ const sidebarSections: SidebarSection[] = [
     title: 'Testing',
     items: [
       { name: 'Vitest', href: '#vitest' },
-      { name: 'Playwright', href: '#playwright' },
+      { name: 'Puppeteer', href: '#puppeteer' },
     ],
   },
 ];
 
-const nextjsCode = `import { createScanner } from '@oxog/react-check';
+const nextjsCode = `import { writeFile } from 'node:fs/promises';
+import { quickScan, generateMarkdownReport } from '@oxog/react-check';
 
-async function testNextJsPerformance() {
-  const scanner = await createScanner({
-    url: 'http://localhost:3000',
-    headless: true,
-    threshold: 10,
-    critical: 50,
-    // Exclude Next.js internal components
-    exclude: ['NextRouter', 'RouterContext', 'Head*']
-  });
+const report = await quickScan(process.env.APP_URL ?? 'http://localhost:3000', {
+  duration: 15_000,
+  thresholds: { warning: 20, critical: 50 },
+  exclude: ['*Provider', 'Router*'],
+});
 
-  await scanner.start();
+await writeFile('reactcheck.md', generateMarkdownReport(report));
 
-  // Navigate through pages
-  const page = scanner.getPage();
-  await page.goto('http://localhost:3000/products');
-  await page.waitForTimeout(2000);
-  await page.goto('http://localhost:3000/cart');
-  await page.waitForTimeout(2000);
-
-  const results = await scanner.stop();
-  await scanner.close();
-
-  // Fail if critical issues found
-  const criticalCount = results.components.filter(
-    c => c.severity === 'critical'
-  ).length;
-
-  if (criticalCount > 0) {
-    console.error(\`Found \${criticalCount} critical issues\`);
-    process.exit(1);
-  }
-
-  console.log('Performance check passed!');
+for (const s of report.suggestions) {
+  console.log(\`[\${s.severity}] \${s.componentName}: \${s.fix} - \${s.issue}\`);
 }
 
-testNextJsPerformance();`;
+if (report.summary.criticalIssues > 0) {
+  console.error(\`\${report.summary.criticalIssues} critical component(s)\`);
+  process.exit(1);
+}
+console.log('Performance check passed');`;
 
 const githubActionsCode = `name: Performance Check
 
@@ -89,6 +71,8 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
+      # @oxog/react-check and puppeteer are devDependencies;
+      # puppeteer downloads its Chrome during install
       - name: Install dependencies
         run: npm ci
 
@@ -101,15 +85,15 @@ jobs:
       - name: Wait for server
         run: npx wait-on http://localhost:4173 --timeout 60000
 
+      # Exit code 1 = critical issues found, 2 = scan could not run
       - name: Run ReactCheck
         id: reactcheck
         run: |
-          npx @oxog/react-check report \\
-            --format markdown \\
-            --headless \\
+          npx react-check http://localhost:4173 \\
+            --silent --headless \\
             --duration 30 \\
-            --fail-on-critical \\
-            http://localhost:4173 > report.md
+            --format md \\
+            --output ./reactcheck-reports
         continue-on-error: true
 
       - name: Comment on PR
@@ -118,7 +102,10 @@ jobs:
         with:
           script: |
             const fs = require('fs');
-            const report = fs.readFileSync('report.md', 'utf8');
+            const dir = 'reactcheck-reports';
+            const file = fs.existsSync(dir) && fs.readdirSync(dir).find((f) => f.endsWith('.md'));
+            if (!file) return;
+            const report = fs.readFileSync(\`\${dir}/\${file}\`, 'utf8');
 
             const { data: comments } = await github.rest.issues.listComments({
               owner: context.repo.owner,
@@ -153,121 +140,88 @@ jobs:
         if: steps.reactcheck.outcome == 'failure'
         run: exit 1`;
 
-const vitestCode = `import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { createScanner, type Scanner, type ScanResults } from '@oxog/react-check';
-import { preview } from 'vite';
+const vitestCode = `import { describe, it, expect, beforeAll } from 'vitest';
+import { quickScan, type SessionReport } from '@oxog/react-check';
 
-describe('Performance Tests', () => {
-  let server: any;
-  let scanner: Scanner;
-  let results: ScanResults;
+// Start the app first (e.g. \`vite preview\` on port 4173)
+describe('performance', () => {
+  let report: SessionReport;
 
   beforeAll(async () => {
-    // Start preview server
-    server = await preview({
-      preview: { port: 4173, strictPort: true }
-    });
+    report = await quickScan('http://localhost:4173', { duration: 5000 });
+  }, 60_000);
 
-    // Create and run scanner
-    scanner = await createScanner({
-      url: 'http://localhost:4173',
-      headless: true,
-      threshold: 10,
-      critical: 50
-    });
-
-    await scanner.start();
-
-    // Interact with app
-    const page = scanner.getPage();
-    await page.click('[data-testid="nav-products"]');
-    await page.waitForTimeout(1000);
-
-    results = await scanner.stop();
-  }, 60000);
-
-  afterAll(async () => {
-    await scanner.close();
-    await server.close();
+  it('has no critical components', () => {
+    const critical = report.components.filter((c) => c.severity === 'critical');
+    expect(critical.map((c) => c.name)).toEqual([]);
   });
 
-  it('should have no critical performance issues', () => {
-    const critical = results.components.filter(
-      c => c.severity === 'critical'
-    );
-    expect(critical).toHaveLength(0);
+  it('keeps total renders under budget', () => {
+    expect(report.summary.totalRenders).toBeLessThan(500);
   });
 
-  it('should keep total renders under threshold', () => {
-    expect(results.totalRenders).toBeLessThan(500);
-  });
-
-  it('should not have excessive re-renders on ProductCard', () => {
-    const productCard = results.components.find(
-      c => c.component === 'ProductCard'
-    );
-    expect(productCard?.count ?? 0).toBeLessThan(20);
+  it('does not re-render ProductCard excessively', () => {
+    const card = report.components.find((c) => c.name === 'ProductCard');
+    expect(card?.renders ?? 0).toBeLessThan(20);
   });
 });`;
 
-const playwrightCode = `import { test, expect } from '@playwright/test';
-import { createScanner, generateReport } from '@oxog/react-check';
+const puppeteerCode = `import {
+  createScanner,
+  WebSocketServer,
+  handleBrowserMessages,
+  BrowserLauncher,
+  loadInjectionScript,
+} from '@oxog/react-check';
 
-test.describe('Performance', () => {
-  test('should pass performance requirements', async ({ page }) => {
-    const scanner = await createScanner({
-      url: 'http://localhost:3000',
-      headless: true,
-      puppeteer: { page }
-    });
+const scanner = createScanner({ thresholds: { warning: 20, critical: 50 } });
 
-    await scanner.start();
-
-    // Use Playwright's powerful selectors
-    await page.getByRole('link', { name: 'Products' }).click();
-    await page.waitForLoadState('networkidle');
-
-    await page.getByPlaceholder('Search...').fill('react');
-    await page.waitForTimeout(500);
-
-    await page.getByTestId('product-card').first().click();
-    await page.waitForLoadState('networkidle');
-
-    const results = await scanner.stop();
-
-    // Generate report for artifacts
-    const report = generateReport(results, { format: 'html' });
-    await page.evaluate((html) => {
-      document.body.innerHTML = html;
-    }, report);
-    await page.screenshot({
-      path: 'test-results/performance.png',
-      fullPage: true
-    });
-
-    // Assertions
-    const criticalCount = results.components.filter(
-      c => c.severity === 'critical'
-    ).length;
-
-    expect(criticalCount).toBe(0);
-    expect(results.totalRenders).toBeLessThan(200);
+// 1. WebSocket server that receives renders from the injected script
+const ws = new WebSocketServer(0); // 0 = any free port
+await ws.start();
+ws.on('connection', (client) => {
+  handleBrowserMessages(client, (message) => {
+    if (message.type === 'ready') client.send(JSON.stringify({ type: 'start' }));
+    if (message.type === 'render') scanner.addRender(message.payload);
+    if (message.type === 'fps') scanner.recordFps(message.payload);
   });
-});`;
+});
+scanner.start();
+
+// 2. Chrome (via Puppeteer) with the ReactCheck script injected before the page loads
+const browser = new BrowserLauncher({
+  url: 'http://localhost:3000',
+  headless: true,
+  wsPort: ws.getPort(),
+});
+browser.setInjectionScript(await loadInjectionScript(ws.getPort()));
+await browser.launch();
+
+// 3. Drive the page with the Puppeteer API
+const page = browser.getPage();
+if (!page) throw new Error('page not available');
+await page.click('[data-testid="add-to-cart"]');
+await page.type('[data-testid="search"]', 'react');
+await new Promise((resolve) => setTimeout(resolve, 2000));
+
+// 4. Stop and inspect the results
+await browser.close();
+await ws.stop();
+scanner.stop();
+
+for (const c of scanner.getTopProblems(5)) {
+  console.log(\`\${c.name}: \${c.renders} renders (\${c.unnecessary} unnecessary, \${c.severity})\`);
+}`;
 
 const gitlabCICode = `stages:
-  - build
-  - test
   - performance
 
 performance:
   stage: performance
   image: node:20
-  services:
-    - name: browserless/chrome:latest
-      alias: chrome
   variables:
-    PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome-stable
+    PUPPETEER_SKIP_DOWNLOAD: "true"
+    PUPPETEER_EXECUTABLE_PATH: /usr/bin/chromium
   before_script:
     - apt-get update && apt-get install -y chromium
     - npm ci
@@ -276,20 +230,18 @@ performance:
     - npm run preview &
     - npx wait-on http://localhost:4173
     - |
-      npx @oxog/react-check report \\
-        --format json \\
-        --headless \\
+      npx react-check http://localhost:4173 \\
+        --silent --headless \\
         --duration 30 \\
-        -o performance-report.json \\
-        http://localhost:4173
+        --format json,md \\
+        --output reactcheck-reports
   artifacts:
+    when: always
     paths:
-      - performance-report.json
-    reports:
-      performance: performance-report.json
-  only:
-    - merge_requests
-    - main`;
+      - reactcheck-reports/
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"`;
 
 export function ExamplesPage() {
   return (
@@ -311,7 +263,7 @@ export function ExamplesPage() {
               </Badge>
               <h1 className="text-4xl font-bold mb-4">Integration Examples</h1>
               <p className="text-xl text-muted-foreground">
-                Real-world integration examples for popular frameworks, CI/CD systems, and testing tools.
+                Integration examples for popular frameworks, CI/CD systems, and testing tools. They assume <code className="px-1 bg-card rounded">npm install -D @oxog/react-check puppeteer</code>.
               </p>
             </motion.div>
 
@@ -341,7 +293,7 @@ export function ExamplesPage() {
                 Next.js
               </h2>
               <p className="text-muted-foreground mb-6">
-                Scan your Next.js application during development or in your CI pipeline.
+                Run the dev server, then scan it from a second terminal. <code className="px-1 bg-card rounded">scripts/perf-test.mjs</code> uses <code className="px-1 bg-card rounded">quickScan()</code> to fail when a component is critical.
               </p>
 
               <CodeBlock
@@ -350,7 +302,8 @@ export function ExamplesPage() {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "perf": "npm run dev & sleep 5 && npx @oxog/react-check http://localhost:3000"
+    "perf": "react-check http://localhost:3000",
+    "perf:gate": "node scripts/perf-test.mjs"
   }
 }`}
                 language="json"
@@ -360,11 +313,11 @@ export function ExamplesPage() {
               <div className="mt-6">
                 <IDEWindow
                   files={[{
-                    name: 'scripts/perf-test.ts',
-                    language: 'typescript',
+                    name: 'scripts/perf-test.mjs',
+                    language: 'javascript',
                     code: nextjsCode,
                   }]}
-                  title="VS Code — scripts/perf-test.ts"
+                  title="VS Code — scripts/perf-test.mjs"
                 />
               </div>
             </section>
@@ -378,16 +331,15 @@ export function ExamplesPage() {
                 Remix
               </h2>
               <p className="text-muted-foreground mb-6">
-                Integrate ReactCheck with your Remix application.
+                Scan the Remix (Vite) dev server and print fix suggestions when you quit.
               </p>
 
               <CodeBlock
                 code={`{
   "scripts": {
-    "dev": "remix dev",
-    "build": "remix build",
-    "start": "remix-serve build",
-    "perf": "npm run dev & npx wait-on http://localhost:3000 && npx @oxog/react-check http://localhost:3000"
+    "dev": "remix vite:dev",
+    "build": "remix vite:build",
+    "perf": "react-check http://localhost:5173 --fix"
   }
 }`}
                 language="json"
@@ -415,7 +367,7 @@ export function ExamplesPage() {
                 Vite
               </h2>
               <p className="text-muted-foreground mb-6">
-                Run ReactCheck alongside your Vite development server.
+                Interactive scan of the dev server, or a CI-style scan of <code className="px-1 bg-card rounded">vite preview</code> that writes Markdown and JSON reports and exits with 1 on critical issues.
               </p>
 
               <CodeBlock
@@ -424,8 +376,8 @@ export function ExamplesPage() {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "perf": "vite & npx wait-on http://localhost:5173 && npx @oxog/react-check http://localhost:5173",
-    "perf:ci": "vite preview & npx wait-on http://localhost:4173 && npx @oxog/react-check --headless --fail-on-critical http://localhost:4173"
+    "perf": "react-check http://localhost:5173",
+    "perf:ci": "react-check http://localhost:4173 --silent --headless --duration 30 --format md,json"
   }
 }`}
                 language="json"
@@ -442,7 +394,7 @@ export function ExamplesPage() {
                 GitHub Actions
               </h2>
               <p className="text-muted-foreground mb-6">
-                Automatically run performance checks on every pull request.
+                Scan every pull request, post the Markdown report as a comment and fail the job on critical issues.
               </p>
 
               <IDEWindow
@@ -467,7 +419,7 @@ export function ExamplesPage() {
                 GitLab CI
               </h2>
               <p className="text-muted-foreground mb-6">
-                Integrate ReactCheck into your GitLab CI/CD pipeline.
+                Use the distribution's Chromium instead of Puppeteer's download and keep the reports as artifacts.
               </p>
 
               <CodeBlock
@@ -493,7 +445,7 @@ export function ExamplesPage() {
                 Vitest
               </h2>
               <p className="text-muted-foreground mb-6">
-                Add performance assertions to your Vitest test suite.
+                Assert on a <code className="px-1 bg-card rounded">quickScan()</code> report in a Vitest suite (the app must already be running).
               </p>
 
               <IDEWindow
@@ -506,29 +458,26 @@ export function ExamplesPage() {
               />
             </section>
 
-            {/* Playwright */}
-            <section id="playwright" className="mb-16 scroll-mt-20">
+            {/* Puppeteer */}
+            <section id="puppeteer" className="mb-16 scroll-mt-20">
               <h2 className="text-2xl font-bold mb-4 flex items-center gap-3">
-                <svg className="w-8 h-8" viewBox="0 0 400 400" fill="currentColor">
-                  <rect width="400" height="400" rx="40" fill="#2EAD33"/>
-                  <path d="M92 180.5C92 152.162 114.938 129 143 129H257C285.062 129 308 152.162 308 180.5V271H92V180.5Z" fill="white"/>
-                  <circle cx="156" cy="195" r="20" fill="#2EAD33"/>
-                  <circle cx="244" cy="195" r="20" fill="#2EAD33"/>
-                  <path d="M170 235C170 235 185 250 200 250C215 250 230 235 230 235" stroke="#2EAD33" strokeWidth="8" strokeLinecap="round"/>
+                <svg className="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="4" width="18" height="14" rx="2" />
+                  <path d="M3 8h18M7 21h10M12 18v3" />
                 </svg>
-                Playwright
+                Puppeteer
               </h2>
               <p className="text-muted-foreground mb-6">
-                Combine Playwright's powerful browser automation with ReactCheck analysis.
+                Click through your app while ReactCheck records renders. <code className="px-1 bg-card rounded">BrowserLauncher</code> launches Chrome through Puppeteer with the ReactCheck script injected, and <code className="px-1 bg-card rounded">getPage()</code> gives you the Puppeteer page. ReactCheck has no Playwright integration.
               </p>
 
               <IDEWindow
                 files={[{
-                  name: 'tests/performance.spec.ts',
+                  name: 'tests/performance-flow.ts',
                   language: 'typescript',
-                  code: playwrightCode,
+                  code: puppeteerCode,
                 }]}
-                title="VS Code — tests/performance.spec.ts"
+                title="VS Code — tests/performance-flow.ts"
               />
             </section>
 

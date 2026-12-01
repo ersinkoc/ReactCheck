@@ -16,39 +16,29 @@ const sidebarSections: SidebarSection[] = [
   {
     title: 'Memoization',
     items: [
-      { name: 'React.memo', href: '#react-memo', badge: 'High' },
-      { name: 'useMemo', href: '#use-memo', badge: 'High' },
-      { name: 'useCallback', href: '#use-callback', badge: 'High' },
+      { name: 'React.memo', href: '#react-memo' },
+      { name: 'useMemo', href: '#use-memo' },
+      { name: 'useCallback', href: '#use-callback' },
     ],
   },
   {
-    title: 'State',
+    title: 'Structure',
     items: [
-      { name: 'State Splitting', href: '#state-split' },
       { name: 'Context Splitting', href: '#context-split' },
-    ],
-  },
-  {
-    title: 'Performance',
-    items: [
-      { name: 'Virtualization', href: '#virtualization', badge: 'High' },
-      { name: 'Debouncing', href: '#debounce' },
-      { name: 'Lazy Loading', href: '#lazy' },
-      { name: 'Key Fix', href: '#key-fix', badge: 'Critical' },
+      { name: 'State Colocation', href: '#state-colocation' },
+      { name: 'Component Extraction', href: '#component-extraction' },
     ],
   },
 ];
 
+// The six built-in rules (src/core/fix.ts) and the FixType each one produces
 const fixTypes = [
-  { name: 'memo', desc: 'Wrap component with React.memo', impact: 'High', color: 'healthy' },
-  { name: 'useMemo', desc: 'Memoize expensive computations', impact: 'High', color: 'healthy' },
-  { name: 'useCallback', desc: 'Memoize callback functions', impact: 'High', color: 'healthy' },
-  { name: 'state-split', desc: 'Split large state objects', impact: 'Medium', color: 'warning' },
-  { name: 'context-split', desc: 'Split context by update frequency', impact: 'Medium', color: 'warning' },
-  { name: 'virtualization', desc: 'Virtualize long lists', impact: 'High', color: 'healthy' },
-  { name: 'debounce', desc: 'Debounce rapid state updates', impact: 'Medium', color: 'warning' },
-  { name: 'lazy', desc: 'Lazy load heavy components', impact: 'Medium', color: 'warning' },
-  { name: 'key-fix', desc: 'Fix inefficient list keys', impact: 'Critical', color: 'critical' },
+  { name: 'React.memo', rule: 'unnecessary-rerenders-memo', desc: 'Wrap the component with React.memo' },
+  { name: 'useMemo', rule: 'expensive-computation-memo', desc: 'Memoize expensive computations' },
+  { name: 'useCallback', rule: 'function-prop-stability', desc: 'Stabilize function props' },
+  { name: 'context-split', rule: 'context-over-subscription', desc: 'Split a context by update frequency' },
+  { name: 'state-colocation', rule: 'state-too-high', desc: 'Move state closer to where it is used' },
+  { name: 'component-extraction', rule: 'extract-heavy-child', desc: 'Extract fast-updating parts into their own component' },
 ];
 
 const codeExamples = {
@@ -115,7 +105,9 @@ function ProductList({ products, filter }) {
     </ul>
   );
 }`,
-  useCallbackBefore: `function ShoppingCart({ items }) {
+  useCallbackBefore: `import { useState } from 'react';
+
+function ShoppingCart({ items }) {
   const [cart, setCart] = useState([]);
 
   // New function on EVERY render
@@ -147,58 +139,109 @@ function ShoppingCart({ items }) {
     />
   );
 }`,
-  virtualizationBefore: `function ProductList({ products }) {
-  // Renders ALL 10,000 items!
-  return (
-    <div className="list">
-      {products.map(product => (
-        <ProductCard
-          key={product.id}
-          product={product}
-        />
-      ))}
-    </div>
-  );
-}`,
-  virtualizationAfter: `import { FixedSizeList } from 'react-window';
+  contextBefore: `import { createContext, useContext, useState } from 'react';
 
-function ProductList({ products }) {
-  const Row = ({ index, style }) => (
-    <div style={style}>
-      <ProductCard product={products[index]} />
-    </div>
-  );
+const AppContext = createContext(null);
 
-  // Only renders ~10 visible items!
+function AppProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [theme, setTheme] = useState('dark');
+  // Every consumer re-renders when user OR theme changes
   return (
-    <FixedSizeList
-      height={600}
-      width="100%"
-      itemCount={products.length}
-      itemSize={100}
-    >
-      {Row}
-    </FixedSizeList>
+    <AppContext.Provider value={{ user, setUser, theme, setTheme }}>
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+function ThemeToggle() {
+  const { theme, setTheme } = useContext(AppContext);
+  return <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme}</button>;
+}`,
+  contextAfter: `import { createContext, useContext, useMemo, useState } from 'react';
+
+const UserContext = createContext(null);
+const ThemeContext = createContext(null);
+
+function AppProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [theme, setTheme] = useState('dark');
+  const userValue = useMemo(() => ({ user, setUser }), [user]);
+  const themeValue = useMemo(() => ({ theme, setTheme }), [theme]);
+  return (
+    <UserContext.Provider value={userValue}>
+      <ThemeContext.Provider value={themeValue}>{children}</ThemeContext.Provider>
+    </UserContext.Provider>
+  );
+}
+
+function ThemeToggle() {
+  // Only re-renders when the theme changes
+  const { theme, setTheme } = useContext(ThemeContext);
+  return <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme}</button>;
+}`,
+  stateBefore: `import { useState } from 'react';
+
+function Page({ products }) {
+  // Typing re-renders the whole page, including ProductGrid
+  const [query, setQuery] = useState('');
+  return (
+    <main>
+      <input value={query} onChange={(e) => setQuery(e.target.value)} />
+      <ProductGrid products={products} />
+    </main>
   );
 }`,
-  keyBefore: `function TodoList({ todos }) {
+  stateAfter: `import { useState } from 'react';
+
+function SearchBox() {
+  // The state lives where it is used
+  const [query, setQuery] = useState('');
+  return <input value={query} onChange={(e) => setQuery(e.target.value)} />;
+}
+
+function Page({ products }) {
   return (
-    <ul>
-      {todos.map((todo, index) => (
-        // Using index as key - BAD!
-        <TodoItem key={index} todo={todo} />
-      ))}
-    </ul>
+    <main>
+      <SearchBox />
+      <ProductGrid products={products} />
+    </main>
   );
 }`,
-  keyAfter: `function TodoList({ todos }) {
+  extractBefore: `import { useEffect, useState } from 'react';
+
+function Dashboard({ rows }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  // The expensive table re-renders every second with the clock
   return (
-    <ul>
-      {todos.map((todo) => (
-        // Using stable unique ID - GOOD!
-        <TodoItem key={todo.id} todo={todo} />
-      ))}
-    </ul>
+    <section>
+      <p>{new Date(now).toLocaleTimeString()}</p>
+      <BigTable rows={rows} />
+    </section>
+  );
+}`,
+  extractAfter: `import { useEffect, useState } from 'react';
+
+function Clock() {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return <p>{new Date(now).toLocaleTimeString()}</p>;
+}
+
+function Dashboard({ rows }) {
+  // Only Clock updates every second
+  return (
+    <section>
+      <Clock />
+      <BigTable rows={rows} />
+    </section>
   );
 }`,
 };
@@ -206,7 +249,7 @@ function ProductList({ products }) {
 interface FixSectionProps {
   id: string;
   title: string;
-  badge: 'High' | 'Medium' | 'Critical';
+  rule: string;
   description: string;
   when: string[];
   beforeCode: string;
@@ -214,13 +257,11 @@ interface FixSectionProps {
   note?: { type: 'info' | 'warning' | 'error'; text: string };
 }
 
-function FixSection({ id, title, badge, description, when, beforeCode, afterCode, note }: FixSectionProps) {
-  const badgeVariant = badge === 'Critical' ? 'critical' : badge === 'High' ? 'healthy' : 'warning';
-
+function FixSection({ id, title, rule, description, when, beforeCode, afterCode, note }: FixSectionProps) {
   return (
     <section id={id} className="mb-16 scroll-mt-20">
       <h2 className="text-2xl font-bold mb-4 flex items-center gap-3">
-        <Badge variant={badgeVariant}>{badge} Impact</Badge>
+        <Badge variant="secondary" className="font-mono">{rule}</Badge>
         {title}
       </h2>
       <p className="text-muted-foreground mb-6">{description}</p>
@@ -243,7 +284,7 @@ function FixSection({ id, title, badge, description, when, beforeCode, afterCode
             <Badge variant="critical">Before</Badge>
           </div>
           <IDEWindow
-            files={[{ name: 'Component.tsx', language: 'typescript', code: beforeCode }]}
+            files={[{ name: 'Component.jsx', language: 'jsx', code: beforeCode }]}
             title="VS Code"
             highlightLines={[1, 2]}
           />
@@ -253,7 +294,7 @@ function FixSection({ id, title, badge, description, when, beforeCode, afterCode
             <Badge variant="healthy">After</Badge>
           </div>
           <IDEWindow
-            files={[{ name: 'Component.tsx', language: 'typescript', code: afterCode }]}
+            files={[{ name: 'Component.jsx', language: 'jsx', code: afterCode }]}
             title="VS Code"
             highlightLines={[1, 3]}
           />
@@ -299,7 +340,7 @@ export function FixesPage() {
               </Badge>
               <h1 className="text-4xl font-bold mb-4">Performance Fixes</h1>
               <p className="text-xl text-muted-foreground">
-                ReactCheck analyzes render patterns and provides actionable fix suggestions with ready-to-use code.
+                Six rules turn per-component render statistics into suggestions. Each suggestion names the component, the issue, the likely cause and the fix type, with a before/after code template for the pattern. The examples below show the patterns in typical code.
               </p>
             </motion.div>
 
@@ -309,10 +350,10 @@ export function FixesPage() {
               <div className="p-6 rounded-lg bg-card border border-border">
                 <ol className="space-y-3">
                   {[
-                    'ReactCheck monitors component renders in real-time, tracking frequency and patterns.',
-                    'It analyzes render causes: prop changes, state updates, context changes, and parent re-renders.',
-                    'Based on patterns detected, it suggests the most appropriate optimization technique.',
-                    'Each suggestion includes a confidence score and expected impact level.',
+                    'For every component ReactCheck counts renders, unnecessary renders (props and state unchanged) and render time, and remembers whether props or state ever changed.',
+                    'After each batch of renders the rules below check those statistics; a rule fires once its conditions are met.',
+                    'A suggestion has the severity of its component (info while the component is still healthy). Set a rule to "off" in the config to silence it.',
+                    'Run the CLI with --fix, press f in the TUI, or read suggestions from the HTML/JSON/Markdown reports and Scanner.getSuggestions().',
                   ].map((step, i) => (
                     <li key={i} className="flex items-start gap-3">
                       <span className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/10 text-primary text-sm flex items-center justify-center font-medium">
@@ -330,15 +371,12 @@ export function FixesPage() {
               <h2 className="text-2xl font-bold mb-4">Fix Types Overview</h2>
               <div className="space-y-2">
                 {fixTypes.map((fix) => (
-                  <div key={fix.name} className="flex items-center justify-between p-4 rounded-lg bg-card border border-border">
+                  <div key={fix.name} className="flex flex-wrap items-center justify-between gap-2 p-4 rounded-lg bg-card border border-border">
                     <div className="flex items-center gap-3">
-                      <div className={`w-2 h-2 rounded-full bg-${fix.color}`} />
                       <code className="text-primary font-mono">{fix.name}</code>
                       <span className="text-muted-foreground">{fix.desc}</span>
                     </div>
-                    <Badge variant={fix.color === 'healthy' ? 'healthy' : fix.color === 'warning' ? 'warning' : 'critical'}>
-                      {fix.impact}
-                    </Badge>
+                    <Badge variant="secondary" className="font-mono">{fix.rule}</Badge>
                   </div>
                 ))}
               </div>
@@ -348,12 +386,12 @@ export function FixesPage() {
             <FixSection
               id="react-memo"
               title="React.memo"
-              badge="High"
+              rule="unnecessary-rerenders-memo"
               description="Prevents re-renders when props haven't changed. Most effective for components that receive stable props but have parents that re-render frequently."
               when={[
-                'Component re-renders frequently with identical props',
-                'Parent component has frequent state updates',
-                'Component is expensive to render',
+                'At least 10 renders',
+                'At least half of them unnecessary (props and state unchanged)',
+                'Its props never changed during the scan',
               ]}
               beforeCode={codeExamples.memoBefore}
               afterCode={codeExamples.memoAfter}
@@ -367,12 +405,11 @@ export function FixesPage() {
             <FixSection
               id="use-memo"
               title="useMemo"
-              badge="High"
-              description="Memoizes expensive computations so they only re-run when dependencies change. Critical for data transformations, filtering, and sorting."
+              rule="expensive-computation-memo"
+              description="Memoizes expensive computations so they only re-run when dependencies change, e.g. data transformations, filtering and sorting."
               when={[
-                'Component performs expensive calculations on each render',
-                'Same computation runs multiple times with same inputs',
-                'Derived data is being recalculated unnecessarily',
+                'At least 5 renders',
+                'Average render time above 16 ms (one frame); the suggestion is critical above 50 ms',
               ]}
               beforeCode={codeExamples.useMemoBefore}
               afterCode={codeExamples.useMemoAfter}
@@ -382,12 +419,11 @@ export function FixesPage() {
             <FixSection
               id="use-callback"
               title="useCallback"
-              badge="High"
-              description="Memoizes callback functions to prevent child components from re-rendering when callbacks are passed as props."
+              rule="function-prop-stability"
+              description="Memoizes callback functions so memoized children do not re-render because a new function was passed as a prop."
               when={[
-                'Callback functions passed to memoized children',
-                'Functions used in useEffect dependencies',
-                'Event handlers causing child re-renders',
+                'At least 15 renders',
+                'Its props changed at least once (for example a new inline function)',
               ]}
               beforeCode={codeExamples.useCallbackBefore}
               afterCode={codeExamples.useCallbackAfter}
@@ -397,42 +433,52 @@ export function FixesPage() {
               }}
             />
 
-            {/* Virtualization */}
+            {/* Context Splitting */}
             <FixSection
-              id="virtualization"
-              title="Virtualization"
-              badge="High"
-              description="Only render visible items in long lists. Essential for lists with hundreds or thousands of items."
+              id="context-split"
+              title="Context Splitting"
+              rule="context-over-subscription"
+              description="Split a large context so components only subscribe to the values they use, and memoize provider values."
               when={[
-                'List with more than 50-100 items',
-                'Scroll performance is poor',
-                'Initial render time is slow',
+                'At least 20 renders',
+                'More than 70% of them unnecessary',
+                'Neither props nor state ever changed (typical for context consumers)',
               ]}
-              beforeCode={codeExamples.virtualizationBefore}
-              afterCode={codeExamples.virtualizationAfter}
+              beforeCode={codeExamples.contextBefore}
+              afterCode={codeExamples.contextAfter}
+            />
+
+            {/* State Colocation */}
+            <FixSection
+              id="state-colocation"
+              title="State Colocation"
+              rule="state-too-high"
+              description="Move state down to the component that uses it, so updates re-render a smaller subtree."
+              when={[
+                'At least 30 renders',
+                'Its state changed during the scan',
+                'It is part of a render chain of at least 3 components',
+              ]}
+              beforeCode={codeExamples.stateBefore}
+              afterCode={codeExamples.stateAfter}
               note={{
-                type: 'info',
-                text: 'Recommended libraries: react-window (lightweight) or react-virtualized (full-featured).',
+                type: 'warning',
+                text: 'This rule needs render-chain data, which comes from parent relationships passed to Scanner.addRender(render, parent). Browser scans in 1.3.0 do not report parents, so it only fires when you feed renders yourself.',
               }}
             />
 
-            {/* Key Fix */}
+            {/* Component Extraction */}
             <FixSection
-              id="key-fix"
-              title="Key Optimization"
-              badge="Critical"
-              description="Using array indices as keys causes unnecessary re-renders and can lead to bugs when list items are reordered, added, or removed."
+              id="component-extraction"
+              title="Component Extraction"
+              rule="extract-heavy-child"
+              description="Extract the part that updates often into its own component so the expensive part does not re-render with it."
               when={[
-                'Array index used as key prop',
-                'List items frequently reorder',
-                'Items added/removed from middle of list',
+                'At least 50 renders',
+                'Average render time above 5 ms',
               ]}
-              beforeCode={codeExamples.keyBefore}
-              afterCode={codeExamples.keyAfter}
-              note={{
-                type: 'error',
-                text: 'If your data doesn\'t have unique IDs, generate them when the data is created (not during render).',
-              }}
+              beforeCode={codeExamples.extractBefore}
+              afterCode={codeExamples.extractAfter}
             />
 
             {/* Navigation */}
