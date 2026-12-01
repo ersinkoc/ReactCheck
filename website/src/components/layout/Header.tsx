@@ -51,7 +51,7 @@ export const Header = memo(function Header() {
               <span className="text-primary text-2xl font-bold">/&gt;</span>
             </div>
             <Badge variant="secondary" className="hidden sm:inline-flex">
-              v1.1.3
+              v1.3.0
             </Badge>
           </Link>
 

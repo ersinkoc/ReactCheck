@@ -13,12 +13,10 @@ const footerLinks = {
     { name: 'Fix Suggestions', href: '/fixes' },
     { name: 'GitHub', href: 'https://github.com/ersinkoc/ReactCheck', external: true },
     { name: 'npm', href: 'https://www.npmjs.com/package/@oxog/react-check', external: true },
-    { name: 'Changelog', href: 'https://github.com/ersinkoc/ReactCheck/releases', external: true },
+    { name: 'Changelog', href: 'https://github.com/ersinkoc/ReactCheck/blob/main/CHANGELOG.md', external: true },
   ],
   community: [
-    { name: 'GitHub Discussions', href: 'https://github.com/ersinkoc/ReactCheck/discussions', external: true },
     { name: 'Issues', href: 'https://github.com/ersinkoc/ReactCheck/issues', external: true },
-    { name: 'Contributing', href: 'https://github.com/ersinkoc/ReactCheck/blob/main/CONTRIBUTING.md', external: true },
   ],
 };
 
