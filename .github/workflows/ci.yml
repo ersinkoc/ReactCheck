@@ -27,6 +27,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm run test:coverage
+      # The proxy tests load the built browser script (dist/browser-inject.global.js)
       - run: npm run build
+      - run: npm run test:coverage
       - run: npm run test:package
