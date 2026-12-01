@@ -219,7 +219,8 @@ export class BrowserLauncher extends EventEmitter<BrowserEvents> {
 
     // Page errors
     this.page.on('pageerror', (error) => {
-      this.emit('error', error);
+      // A page can throw any value (`throw 'x'`); listeners always get an Error
+      this.emit('error', error instanceof Error ? error : new Error(String(error)));
     });
 
     // Navigation

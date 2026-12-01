@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.2] - 2026-12-01
+
+### Fixed
+
+- `BrowserLauncher` re-emitted whatever a page threw (`throw 'boom'`) as its `error`
+  event, although that event is typed as `Error`. Values that are not `Error`s are now
+  wrapped in one (`new Error(String(value))`).
+
+### Changed
+
+- Development dependency: puppeteer 23 → 25 (types and the package smoke test). The
+  optional peer dependency range (`puppeteer >=21`) is unchanged.
+
 ## [1.3.1] - 2026-12-01
 
 ### Fixed

@@ -34,7 +34,7 @@ const sidebarSections: SidebarSection[] = [
   },
 ];
 
-// Mirrors `react-check --help` (v1.3.1)
+// Mirrors `react-check --help` (v1.3.2)
 const optionsTable = [
   { flag: '--verbose', default: 'false', description: 'Include detailed output' },
   { flag: '--config, -c <path>', default: '-', description: 'Config file path' },
