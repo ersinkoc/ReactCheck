@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- README examples are now tested (`tests/readme/`): the Scanner, ChainAnalyzer, FixSuggester and `installReactCheck` examples run with their output checked, the `BrowserScanner` example runs against real React 18 in happy-dom, the configuration file is loaded from the README text by the CLI's config loader and type-checked with `checkJs`, and the `quickScan` and proxy examples are type-checked. A drift guard fails when the README changes without the test. All examples behaved as documented; no README change was needed.
+
 ## [1.4.1] - 2026-12-02
 
 ### Fixed
