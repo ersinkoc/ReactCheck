@@ -7,6 +7,16 @@ import type { SessionReport, ComponentStats, FixSuggestion } from '../types.js';
 import { formatDuration, formatNumber, formatRenderTime, escapeHtml } from '../utils/format.js';
 
 /**
+ * Escape any report value for HTML. Reports can be regenerated from JSON files
+ * (`react-check report`), so numbers and enums are not trusted either.
+ * @param value - Value to print
+ * @returns Escaped text
+ */
+function text(value: unknown): string {
+  return escapeHtml(String(value));
+}
+
+/**
  * Generate an HTML report
  * @param report - Session report data
  * @returns HTML string
@@ -348,8 +358,8 @@ function renderHeader(report: SessionReport): string {
       <h1>ReactCheck Report</h1>
       <div class="header-meta">
         <p><strong>URL:</strong> ${escapeHtml(report.session.url)}</p>
-        <p><strong>Duration:</strong> ${formatDuration(report.session.duration)}</p>
-        <p><strong>Date:</strong> ${new Date(report.session.timestamp).toLocaleString()}</p>
+        <p><strong>Duration:</strong> ${text(formatDuration(report.session.duration))}</p>
+        <p><strong>Date:</strong> ${text(new Date(report.session.timestamp).toLocaleString())}</p>
         <p><strong>Session ID:</strong> ${escapeHtml(report.session.id)}</p>
       </div>
     </header>
@@ -367,27 +377,27 @@ function renderSummary(report: SessionReport): string {
       <h2>Summary</h2>
       <div class="summary-grid">
         <div class="summary-card">
-          <div class="summary-value">${formatNumber(summary.totalComponents)}</div>
+          <div class="summary-value">${text(formatNumber(summary.totalComponents))}</div>
           <div class="summary-label">Components</div>
         </div>
         <div class="summary-card">
-          <div class="summary-value">${formatNumber(summary.totalRenders)}</div>
+          <div class="summary-value">${text(formatNumber(summary.totalRenders))}</div>
           <div class="summary-label">Renders</div>
         </div>
         <div class="summary-card">
-          <div class="summary-value critical">${summary.criticalIssues}</div>
+          <div class="summary-value critical">${text(summary.criticalIssues)}</div>
           <div class="summary-label">Critical</div>
         </div>
         <div class="summary-card">
-          <div class="summary-value warning">${summary.warnings}</div>
+          <div class="summary-value warning">${text(summary.warnings)}</div>
           <div class="summary-label">Warnings</div>
         </div>
         <div class="summary-card">
-          <div class="summary-value healthy">${summary.healthy}</div>
+          <div class="summary-value healthy">${text(summary.healthy)}</div>
           <div class="summary-label">Healthy</div>
         </div>
         <div class="summary-card">
-          <div class="summary-value">${summary.avgFps}</div>
+          <div class="summary-value">${text(summary.avgFps)}</div>
           <div class="summary-label">Avg FPS</div>
         </div>
       </div>
@@ -441,13 +451,13 @@ function renderIssueCard(comp: ComponentStats, severity: string, suggestions: Fi
   const compSuggestions = suggestions.filter((s) => s.componentName === comp.name);
 
   return `
-    <div class="issue-card ${severity}">
+    <div class="issue-card ${text(severity)}">
       <div class="issue-header">
         <span class="issue-name">${escapeHtml(comp.name)}</span>
         <div class="issue-stats">
-          <span>${formatNumber(comp.renders)} renders</span>
-          <span>${comp.unnecessary} unnecessary</span>
-          <span>${formatRenderTime(comp.avgRenderTime)} avg</span>
+          <span>${text(formatNumber(comp.renders))} renders</span>
+          <span>${text(comp.unnecessary)} unnecessary</span>
+          <span>${text(formatRenderTime(comp.avgRenderTime))} avg</span>
         </div>
       </div>
       ${compSuggestions.length > 0 ? `
@@ -473,7 +483,7 @@ function renderChains(report: SessionReport): string {
       <div class="chain-item">
         <h4>${escapeHtml(chain.trigger)}</h4>
         <div class="chain-visual">${chain.chain.map(escapeHtml).join(' → ')}</div>
-        <p>Depth: ${chain.depth} | Renders: ${chain.totalRenders} | Root: ${escapeHtml(chain.rootCause)}</p>
+        <p>Depth: ${text(chain.depth)} | Renders: ${text(chain.totalRenders)} | Root: ${escapeHtml(chain.rootCause)}</p>
       </div>
     `;
   }
@@ -502,7 +512,7 @@ function renderSuggestions(report: SessionReport): string {
     html += `
       <div class="suggestion-card">
         <span class="suggestion-fix">${escapeHtml(suggestion.fix)}</span>
-        <span class="badge ${suggestion.severity}">${suggestion.severity}</span>
+        <span class="badge ${text(suggestion.severity)}">${text(suggestion.severity)}</span>
         <h4>${escapeHtml(suggestion.componentName)}</h4>
         <p>${escapeHtml(suggestion.issue)}</p>
         <h5 class="collapsible">Show Code</h5>
@@ -549,10 +559,10 @@ function renderAllComponents(report: SessionReport): string {
     html += `
       <tr class="component-row" data-name="${escapeHtml(comp.name)}">
         <td>${escapeHtml(comp.name)}</td>
-        <td>${formatNumber(comp.renders)}</td>
-        <td>${comp.unnecessary}</td>
-        <td>${formatRenderTime(comp.avgRenderTime)}</td>
-        <td><span class="badge ${comp.severity}">${comp.severity}</span></td>
+        <td>${text(formatNumber(comp.renders))}</td>
+        <td>${text(comp.unnecessary)}</td>
+        <td>${text(formatRenderTime(comp.avgRenderTime))}</td>
+        <td><span class="badge ${text(comp.severity)}">${text(comp.severity)}</span></td>
       </tr>
     `;
   }
@@ -573,7 +583,7 @@ function renderAllComponents(report: SessionReport): string {
 function renderFooter(report: SessionReport): string {
   return `
     <footer class="footer">
-      <p>Generated by <a href="https://ersinkoc.github.io/reactcheck">ReactCheck</a> v${report.version}</p>
+      <p>Generated by <a href="https://ersinkoc.github.io/reactcheck">ReactCheck</a> v${text(report.version)}</p>
     </footer>
   `;
 }

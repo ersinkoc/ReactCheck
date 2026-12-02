@@ -11,6 +11,9 @@ import {
   configToOptions,
 } from '../../../src/cli/config.js';
 import type { ReactCheckConfig } from '../../../src/types.js';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
 import * as fs from '../../../src/utils/fs.js';
 
 // Mock fs utilities
@@ -438,6 +441,21 @@ describe('CLI Configuration', () => {
       const result = await loadConfig();
       // Should fall back to defaults when mjs import fails
       expect(result.fromFile).toBe(false);
+    });
+
+    it('loads a JS config given by a relative path', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'reactcheck-config-'));
+      try {
+        const file = join(dir, 'reactcheck.config.mjs');
+        writeFileSync(file, 'export default { thresholds: { critical: 77, warning: 11 } };\n');
+        vi.mocked(fs.exists).mockResolvedValue(true);
+
+        const result = await loadConfig(relative(process.cwd(), file));
+        expect(result.fromFile).toBe(true);
+        expect(result.config.thresholds.critical).toBe(77);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
     });
 
     it('should handle .cjs config files', async () => {

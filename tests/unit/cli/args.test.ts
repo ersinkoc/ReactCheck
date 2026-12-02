@@ -382,6 +382,15 @@ describe('CLI Argument Parser', () => {
       expect(getNumberFlag(args, 'report')).toBeUndefined();
     });
 
+    it('uses the same number that validateArgs accepted', () => {
+      const args = parseArgs(['localhost:3000', '--port', '0x0C1B', '--threshold-critical', '1e2']);
+      expect(validateArgs(args)).toEqual([]);
+      expect(getNumberFlag(args, 'port')).toBe(3099);
+      expect(getNumberFlag(args, 'threshold-critical')).toBe(100);
+      args.flags.set('port', ' ');
+      expect(getNumberFlag(args, 'port')).toBeUndefined();
+    });
+
     it('should parse negative numbers', () => {
       const args = parseArgs(['localhost:3000']);
       args.flags.set('test', '-5');

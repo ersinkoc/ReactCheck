@@ -6,6 +6,8 @@
 import type { ReactCheckConfig, ThresholdOptions, ReportOptions, RuleOptions } from '../types.js';
 import { exists, readTextFile, findUp, getDirName, joinPath } from '../utils/fs.js';
 import { Logger, LogLevel } from '../utils/logger.js';
+import { resolve as resolvePath } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const logger = new Logger({ prefix: 'config', level: LogLevel.WARN });
 
@@ -131,7 +133,7 @@ async function loadConfigFile(path: string): Promise<ReactCheckConfig | null> {
 
     if (path.endsWith('.js') || path.endsWith('.mjs') || path.endsWith('.cjs')) {
       // Dynamic import for JS configs
-      const fileUrl = `file://${path.replace(/\\/g, '/')}`;
+      const fileUrl = pathToFileURL(resolvePath(path)).href;
       const module = await import(fileUrl) as { default?: ReactCheckConfig };
       return module.default ?? null;
     }

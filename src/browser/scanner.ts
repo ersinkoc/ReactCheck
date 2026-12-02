@@ -74,6 +74,9 @@ export class BrowserScanner extends EventEmitter<BrowserScannerEvents> {
   /** Original DevTools hook methods */
   private originalOnCommitFiberRoot: ReactDevToolsHook['onCommitFiberRoot'] | null = null;
 
+  /** Hook installed by this scanner (kept across stop()/start(); React holds a reference to it) */
+  private installedHook: ReactDevToolsHook | null = null;
+
   /** Window reference */
   private win: WindowWithReactDevTools;
 
@@ -209,6 +212,13 @@ export class BrowserScanner extends EventEmitter<BrowserScannerEvents> {
       return;
     }
 
+    // Restart after stop(): our own hook still forwards commits while running,
+    // wrapping it again would report every render twice
+    if (hook === this.installedHook) {
+      this.emit('ready', { reactVersion: this.getReactVersion() });
+      return;
+    }
+
     // Store original method
     const original = hook.onCommitFiberRoot;
     this.originalOnCommitFiberRoot = original;
@@ -253,6 +263,7 @@ export class BrowserScanner extends EventEmitter<BrowserScannerEvents> {
     };
 
     this.win.__REACT_DEVTOOLS_GLOBAL_HOOK__ = hook;
+    this.installedHook = hook;
     this.emit('ready', { reactVersion: 'unknown (hook installed)' });
   }
 

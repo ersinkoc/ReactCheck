@@ -177,6 +177,28 @@ describe('BrowserScanner hook lifecycle', () => {
     expect(hook.onCommitFiberRoot).toBe(original);
   });
 
+  it('reports each render once after stop() and start() with its own hook', () => {
+    const win = {} as WindowWithReactDevTools;
+    const scanner = new BrowserScanner({}, win);
+    const handler = vi.fn();
+    scanner.on('render', handler);
+    scanner.start();
+    const hook = win.__REACT_DEVTOOLS_GLOBAL_HOOK__!;
+    scanner.stop();
+    scanner.start();
+    scanner.stop();
+    scanner.start();
+    expect(win.__REACT_DEVTOOLS_GLOBAL_HOOK__).toBe(hook);
+
+    hook.onCommitFiberRoot(1, { current: makeFiber(tree) }, undefined);
+    expect(handler).toHaveBeenCalledTimes(6);
+
+    scanner.stop();
+    handler.mockClear();
+    hook.onCommitFiberRoot(1, { current: makeFiber(tree) }, undefined);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it('does not crash when DOM Element is unavailable', () => {
     const g = globalThis as { Element?: unknown };
     const saved = g.Element;

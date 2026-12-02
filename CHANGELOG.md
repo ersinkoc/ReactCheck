@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `BrowserScanner` reported every render twice (three times after a second
+  restart, and so on) when it was stopped and started again on a page without
+  the React DevTools hook: `start()` wrapped the hook the scanner had installed
+  itself. A restart now reuses that hook.
+- A JavaScript config file given by a relative path (`--config
+  reactcheck.config.js`) or located in a directory whose name contains `#` or
+  `%` was not loaded: the scan warned and continued with the default settings.
+  The config path is now converted to a proper `file:` URL.
+- `react-check report <file.json> --format html` copied the report version,
+  component and suggestion severities and numeric fields from the JSON file
+  into the HTML report without escaping them, so an edited JSON report could
+  put markup or script into the generated page. All values are now escaped.
+- Numeric options accepted by validation were then read differently by the scan:
+  `--port 0x0C1B` listened on a random port and `--threshold-critical 1e2` used 1
+  instead of 100. The scan now uses exactly the value that was validated.
+
 ## [1.4.0] - 2026-12-02
 
 ### Added

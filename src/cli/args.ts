@@ -416,8 +416,9 @@ export function getBooleanFlag(args: ParsedArgs, name: string): boolean {
 export function getNumberFlag(args: ParsedArgs, name: string): number | undefined {
   const value = args.flags.get(name);
   if (typeof value === 'string') {
-    const num = parseInt(value, 10);
-    return isNaN(num) ? undefined : num;
+    // Same conversion as validateArgs(), so a validated value is used unchanged
+    const num = value.trim() === '' ? Number.NaN : Number(value);
+    return Number.isFinite(num) ? num : undefined;
   }
   return undefined;
 }

@@ -318,6 +318,22 @@ describe('HTML Report Generator', () => {
       expect(html).toContain('&lt;script&gt;');
     });
 
+    it('escapes version, severity and numeric fields read from a JSON report', () => {
+      const payload = '<img src=x onerror=alert(1)>';
+      const base = createMockReport();
+      const report = {
+        ...base,
+        version: payload,
+        summary: { ...base.summary, criticalIssues: payload },
+        components: base.components.map((c) => ({ ...c, severity: payload, unnecessary: payload, renders: payload })),
+        chains: base.chains.map((c) => ({ ...c, depth: payload })),
+      } as unknown as SessionReport;
+
+      const html = generateHTMLReport(report);
+      expect(html).not.toContain(payload);
+      expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
+    });
+
     it('should escape HTML in URL', () => {
       const report = createMockReport();
       report.session.url = 'http://test.com?q=<script>';
