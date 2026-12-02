@@ -121,7 +121,7 @@ describe('File System Utilities', () => {
       const data = { key: 'value' };
       await fs.writeJsonFile(testJsonFile, data);
       const content = await fs.readTextFile(testJsonFile);
-      expect(content).toContain('  ');  // Indented
+      expect(content).toContain('  '); // Indented
     });
 
     it('should write compact JSON when not pretty', async () => {

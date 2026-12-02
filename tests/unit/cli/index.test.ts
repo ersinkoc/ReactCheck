@@ -44,9 +44,7 @@ describe('CLI', () => {
         const exitCode = await cli.run();
 
         expect(exitCode).toBe(0);
-        expect(consoleLogSpy).toHaveBeenCalledWith(
-          expect.stringContaining('react-check')
-        );
+        expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('react-check'));
       });
 
       it('should handle --version flag', async () => {
@@ -92,9 +90,7 @@ describe('CLI', () => {
         await cli.run();
 
         // Check banner was printed (contains ReactCheck)
-        expect(consoleLogSpy).toHaveBeenCalledWith(
-          expect.stringContaining('ReactCheck')
-        );
+        expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('ReactCheck'));
       });
     });
 
@@ -130,9 +126,7 @@ describe('CLI', () => {
         const cli = new CLI([]);
         await cli.run();
 
-        expect(consoleLogSpy).toHaveBeenCalledWith(
-          expect.stringContaining('--help')
-        );
+        expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('--help'));
       });
     });
 
@@ -193,7 +187,9 @@ describe('CLI Exports', () => {
   });
 
   it('draws the banner box with equally wide lines (regression: misaligned box)', () => {
-    const lines = stripAnsi(getBannerText()).split('\n').filter((l) => l.length > 0);
+    const lines = stripAnsi(getBannerText())
+      .split('\n')
+      .filter((l) => l.length > 0);
     expect(lines).toHaveLength(5);
     const widths = new Set(lines.map((l) => [...l].length));
     expect(widths.size).toBe(1);

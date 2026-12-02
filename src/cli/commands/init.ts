@@ -87,7 +87,9 @@ export async function runInitCommand(args: ParsedArgs): Promise<number> {
     // eslint-disable-next-line no-console
     console.log(`  ${colors.cyan}exclude${colors.reset}     Components to ignore`);
     // eslint-disable-next-line no-console
-    console.log(`  ${colors.cyan}thresholds${colors.reset}  Severity thresholds (critical, warning, fps)`);
+    console.log(
+      `  ${colors.cyan}thresholds${colors.reset}  Severity thresholds (critical, warning, fps)`
+    );
     // eslint-disable-next-line no-console
     console.log(`  ${colors.cyan}report${colors.reset}      Report generation settings`);
     // eslint-disable-next-line no-console

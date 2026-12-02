@@ -171,7 +171,10 @@ const REPORT_FORMATS = ['html', 'json', 'md', 'all'] as const;
  * @returns Formats (duplicates removed, `all` expanded)
  */
 export function parseFormatList(value: string): string[] {
-  const parts = value.split(',').map((p) => p.trim().toLowerCase()).filter((p) => p.length > 0);
+  const parts = value
+    .split(',')
+    .map((p) => p.trim().toLowerCase())
+    .filter((p) => p.length > 0);
   if (parts.includes('all')) return ['html', 'json', 'md'];
   return [...new Set(parts)];
 }
@@ -436,7 +439,10 @@ export function validateArgs(args: ParsedArgs): string[] {
   }
 
   for (const [name, def] of Object.entries(FLAG_DEFINITIONS)) {
-    if (def.unsupported !== undefined && (args.provided?.has(name) ?? args.flags.get(name) === true)) {
+    if (
+      def.unsupported !== undefined &&
+      (args.provided?.has(name) ?? args.flags.get(name) === true)
+    ) {
       errors.push(def.unsupported);
     }
   }
@@ -459,7 +465,7 @@ export function validateArgs(args: ParsedArgs): string[] {
     targetIsCommandTypo = true;
     errors.push(
       `Unknown command: ${args.target} (commands: scan, detect, report, init, help, version). ` +
-      `To scan a host named "${args.target}", write http://${args.target}`
+        `To scan a host named "${args.target}", write http://${args.target}`
     );
   }
   if (args.command === 'scan' && !targetIsCommandTypo && args.positional.length > 0) {
@@ -488,7 +494,9 @@ export function validateArgs(args: ParsedArgs): string[] {
     const formats = parseFormatList(format);
     const invalid = formats.filter((f) => !(REPORT_FORMATS as readonly string[]).includes(f));
     if (formats.length === 0 || invalid.length > 0) {
-      errors.push(`Invalid format: ${format}. Must be one or more of: html, json, md, all (comma-separated)`);
+      errors.push(
+        `Invalid format: ${format}. Must be one or more of: html, json, md, all (comma-separated)`
+      );
     }
   }
 
@@ -498,7 +506,9 @@ export function validateArgs(args: ParsedArgs): string[] {
     if (raw === undefined) return undefined;
     const value = Number(raw);
     if (!Number.isInteger(value) || value < min || value > max) {
-      errors.push(`Invalid value for --${name}: ${raw}. Must be an integer between ${min} and ${max}`);
+      errors.push(
+        `Invalid value for --${name}: ${raw}. Must be an integer between ${min} and ${max}`
+      );
       return undefined;
     }
     return value;
@@ -517,7 +527,9 @@ export function validateArgs(args: ParsedArgs): string[] {
   if (duration !== undefined) {
     const value = Number(duration);
     if (!Number.isFinite(value) || value <= 0) {
-      errors.push(`Invalid value for --duration: ${duration}. Must be a positive number of seconds`);
+      errors.push(
+        `Invalid value for --duration: ${duration}. Must be a positive number of seconds`
+      );
     }
   }
 
@@ -557,11 +569,11 @@ export function getHelpText(): string {
 
   // Group flags
   const groups: Record<string, string[]> = {
-    'General': ['help', 'version', 'verbose', 'config', 'json'],
-    'Mode': ['proxy', 'silent', 'headless', 'webui', 'webui-port'],
-    'Report': ['report', 'format', 'output', 'fix'],
-    'Thresholds': ['threshold-critical', 'threshold-warning', 'fps-threshold'],
-    'Network': ['port', 'duration'],
+    General: ['help', 'version', 'verbose', 'config', 'json'],
+    Mode: ['proxy', 'silent', 'headless', 'webui', 'webui-port'],
+    Report: ['report', 'format', 'output', 'fix'],
+    Thresholds: ['threshold-critical', 'threshold-warning', 'fps-threshold'],
+    Network: ['port', 'duration'],
   };
 
   for (const [group, flagNames] of Object.entries(groups)) {
@@ -598,7 +610,9 @@ export function getHelpText(): string {
   lines.push('  react-check localhost:3000');
   lines.push('  react-check https://myapp.dev --report --format=html');
   lines.push('  react-check localhost:3000 --proxy --fix --verbose');
-  lines.push('  react-check localhost:3000 --silent --headless --duration 30 --format json --output ./ci-reports');
+  lines.push(
+    '  react-check localhost:3000 --silent --headless --duration 30 --format json --output ./ci-reports'
+  );
   lines.push('  react-check detect ./my-app');
   lines.push('  react-check report ./ci-reports/reactcheck-report-123.json --format html,md');
   lines.push('');

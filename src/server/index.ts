@@ -10,11 +10,7 @@ export {
   type WebSocketServerEvents,
 } from './websocket.js';
 
-export {
-  ProxyServer,
-  type ProxyServerEvents,
-  type ProxyOptions,
-} from './proxy.js';
+export { ProxyServer, type ProxyServerEvents, type ProxyOptions } from './proxy.js';
 
 export {
   BrowserLauncher,
@@ -25,7 +21,4 @@ export {
   type PuppeteerBrowserLike,
 } from './browser.js';
 
-export {
-  loadInjectionScript,
-  INJECTION_SCRIPT_FILE,
-} from './inject-script.js';
+export { loadInjectionScript, INJECTION_SCRIPT_FILE } from './inject-script.js';

@@ -7,7 +7,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { findUp } from '../../../src/utils/fs.js';
 import { matchComponentPattern } from '../../../src/utils/pattern.js';
-import { loadInjectionScript, getInjectionScriptCandidates } from '../../../src/server/inject-script.js';
+import {
+  loadInjectionScript,
+  getInjectionScriptCandidates,
+} from '../../../src/server/inject-script.js';
 import { VERSION } from '../../../src/version.js';
 import { readFileSync } from 'node:fs';
 
@@ -63,7 +66,9 @@ describe('loadInjectionScript', () => {
 
 describe('VERSION', () => {
   it('matches package.json', () => {
-    const pkg = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as { version: string };
+    const pkg = JSON.parse(
+      readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')
+    ) as { version: string };
     expect(VERSION).toBe(pkg.version);
   });
 });

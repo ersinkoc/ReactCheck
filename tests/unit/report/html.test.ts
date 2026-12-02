@@ -325,7 +325,12 @@ describe('HTML Report Generator', () => {
         ...base,
         version: payload,
         summary: { ...base.summary, criticalIssues: payload },
-        components: base.components.map((c) => ({ ...c, severity: payload, unnecessary: payload, renders: payload })),
+        components: base.components.map((c) => ({
+          ...c,
+          severity: payload,
+          unnecessary: payload,
+          renders: payload,
+        })),
         chains: base.chains.map((c) => ({ ...c, depth: payload })),
       } as unknown as SessionReport;
 

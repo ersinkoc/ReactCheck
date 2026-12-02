@@ -48,6 +48,6 @@ export async function loadInjectionScript(wsPort: number): Promise<string> {
 
   throw new Error(
     `ReactCheck browser script (${INJECTION_SCRIPT_FILE}) not found next to the installed package. ` +
-    'Reinstall @oxog/react-check or run "npm run build" when working from source.'
+      'Reinstall @oxog/react-check or run "npm run build" when working from source.'
   );
 }

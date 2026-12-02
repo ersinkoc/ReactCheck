@@ -54,7 +54,6 @@ export interface BrowserEvents {
   closed: void;
 }
 
-
 /**
  * The commonly used part of Puppeteer's `Page`, typed structurally so that the
  * package's types work without Puppeteer installed. For the full API pass
@@ -146,7 +145,7 @@ export class BrowserLauncher extends EventEmitter<BrowserEvents> {
     try {
       // Puppeteer is an optional peer: resolve it next to the package or from
       // the directory the CLI installs it into
-      const puppeteer = await loadPuppeteer() as PuppeteerNode | null;
+      const puppeteer = (await loadPuppeteer()) as PuppeteerNode | null;
       if (!puppeteer) {
         throw new Error('Puppeteer is not installed. Install it with: npm install puppeteer');
       }
@@ -176,7 +175,7 @@ export class BrowserLauncher extends EventEmitter<BrowserEvents> {
 
       // Get first page or create new one
       const pages = await this.browser.pages();
-      this.page = pages[0] ?? await this.browser.newPage();
+      this.page = pages[0] ?? (await this.browser.newPage());
 
       // Set up page event handlers
       this.setupPageHandlers();

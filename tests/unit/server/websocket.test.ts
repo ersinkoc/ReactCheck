@@ -4,23 +4,33 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { connect, type Socket } from 'node:net';
 import { randomBytes } from 'node:crypto';
-import { WebSocketServer, handleBrowserMessages, MAX_FRAME_PAYLOAD, type WebSocketClient } from '../../../src/server/websocket.js';
+import {
+  WebSocketServer,
+  handleBrowserMessages,
+  MAX_FRAME_PAYLOAD,
+  type WebSocketClient,
+} from '../../../src/server/websocket.js';
 import type { BrowserMessage } from '../../../src/types.js';
 
 function handshake(port: number): Promise<Socket> {
   return new Promise((resolve, reject) => {
     const socket = connect(port, '127.0.0.1', () => {
-      socket.write([
-        'GET / HTTP/1.1',
-        `Host: 127.0.0.1:${port}`,
-        'Upgrade: websocket',
-        'Connection: Upgrade',
-        `Sec-WebSocket-Key: ${randomBytes(16).toString('base64')}`,
-        'Sec-WebSocket-Version: 13',
-        '', '',
-      ].join('\r\n'));
+      socket.write(
+        [
+          'GET / HTTP/1.1',
+          `Host: 127.0.0.1:${port}`,
+          'Upgrade: websocket',
+          'Connection: Upgrade',
+          `Sec-WebSocket-Key: ${randomBytes(16).toString('base64')}`,
+          'Sec-WebSocket-Version: 13',
+          '',
+          '',
+        ].join('\r\n')
+      );
     });
-    socket.once('data', (d) => (d.toString().startsWith('HTTP/1.1 101') ? resolve(socket) : reject(new Error(d.toString()))));
+    socket.once('data', (d) =>
+      d.toString().startsWith('HTTP/1.1 101') ? resolve(socket) : reject(new Error(d.toString()))
+    );
     socket.on('error', reject);
   });
 }

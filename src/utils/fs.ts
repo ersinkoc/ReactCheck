@@ -55,7 +55,10 @@ export async function isFile(path: string): Promise<boolean> {
  * @param encoding - Text encoding
  * @returns File contents
  */
-export async function readTextFile(path: string, encoding: BufferEncoding = 'utf-8'): Promise<string> {
+export async function readTextFile(
+  path: string,
+  encoding: BufferEncoding = 'utf-8'
+): Promise<string> {
   return readFile(path, { encoding });
 }
 
@@ -91,7 +94,11 @@ export async function readJsonFile<T = unknown>(path: string): Promise<T> {
  * @param data - Data to write
  * @param pretty - Whether to format with indentation
  */
-export async function writeJsonFile(path: string, data: unknown, pretty: boolean = true): Promise<void> {
+export async function writeJsonFile(
+  path: string,
+  data: unknown,
+  pretty: boolean = true
+): Promise<void> {
   const content = pretty ? JSON.stringify(data, null, 2) : JSON.stringify(data);
   await writeTextFile(path, content);
 }
@@ -208,7 +215,10 @@ export function getDirName(path: string): string {
  * @param startDir - Starting directory
  * @returns File path if found, null otherwise
  */
-export async function findUp(filename: string, startDir: string = process.cwd()): Promise<string | null> {
+export async function findUp(
+  filename: string,
+  startDir: string = process.cwd()
+): Promise<string | null> {
   let currentDir = resolve(startDir);
 
   // Walk up until the filesystem root (where dirname(dir) === dir)

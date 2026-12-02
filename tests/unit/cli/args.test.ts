@@ -128,9 +128,12 @@ describe('CLI Argument Parser', () => {
 
       it('should parse threshold flags', () => {
         const result = parseArgs([
-          '--threshold-critical', '100',
-          '--threshold-warning', '30',
-          '--fps-threshold', '45',
+          '--threshold-critical',
+          '100',
+          '--threshold-warning',
+          '30',
+          '--fps-threshold',
+          '45',
           'localhost:3000',
         ]);
         expect(result.flags.get('threshold-critical')).toBe('100');
@@ -428,7 +431,7 @@ describe('CLI Argument Parser', () => {
     it('should validate URL format', () => {
       const args = parseArgs([':::invalid']);
       const errors = validateArgs(args);
-      expect(errors.some(e => e.includes('Invalid URL'))).toBe(true);
+      expect(errors.some((e) => e.includes('Invalid URL'))).toBe(true);
     });
 
     it('should accept URL without protocol', () => {
@@ -444,7 +447,7 @@ describe('CLI Argument Parser', () => {
     it('should validate format choice', () => {
       const args = parseArgs(['--format', 'invalid', 'localhost:3000']);
       const errors = validateArgs(args);
-      expect(errors.some(e => e.includes('Invalid format'))).toBe(true);
+      expect(errors.some((e) => e.includes('Invalid format'))).toBe(true);
     });
 
     it('should accept valid format choices', () => {
@@ -457,13 +460,13 @@ describe('CLI Argument Parser', () => {
     it('should validate port range (too low)', () => {
       const args = parseArgs(['--port', '0', 'localhost:3000']);
       const errors = validateArgs(args);
-      expect(errors.some(e => e.includes('Invalid value for --port'))).toBe(true);
+      expect(errors.some((e) => e.includes('Invalid value for --port'))).toBe(true);
     });
 
     it('should validate port range (too high)', () => {
       const args = parseArgs(['--port', '70000', 'localhost:3000']);
       const errors = validateArgs(args);
-      expect(errors.some(e => e.includes('Invalid value for --port'))).toBe(true);
+      expect(errors.some((e) => e.includes('Invalid value for --port'))).toBe(true);
     });
 
     it('should accept valid port', () => {
@@ -473,18 +476,22 @@ describe('CLI Argument Parser', () => {
 
     it('should validate threshold order', () => {
       const args = parseArgs([
-        '--threshold-critical', '20',
-        '--threshold-warning', '50',
+        '--threshold-critical',
+        '20',
+        '--threshold-warning',
+        '50',
         'localhost:3000',
       ]);
       const errors = validateArgs(args);
-      expect(errors.some(e => e.includes('Critical threshold must be greater'))).toBe(true);
+      expect(errors.some((e) => e.includes('Critical threshold must be greater'))).toBe(true);
     });
 
     it('should accept valid thresholds', () => {
       const args = parseArgs([
-        '--threshold-critical', '100',
-        '--threshold-warning', '20',
+        '--threshold-critical',
+        '100',
+        '--threshold-warning',
+        '20',
         'localhost:3000',
       ]);
       expect(validateArgs(args)).toEqual([]);
@@ -623,7 +630,13 @@ describe('CLI Argument Parser', () => {
     });
 
     it('still accepts localhost, host:port, dotted hosts and URLs', () => {
-      for (const target of ['localhost', 'localhost:3000', 'web:8080', 'myapp.test', 'http://devbox']) {
+      for (const target of [
+        'localhost',
+        'localhost:3000',
+        'web:8080',
+        'myapp.test',
+        'http://devbox',
+      ]) {
         expect(validateArgs(parseArgs([target]))).toEqual([]);
       }
     });

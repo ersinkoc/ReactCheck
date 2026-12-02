@@ -11,7 +11,11 @@ import type { BrowserMessage, RenderInfo } from '../../../../src/types.js';
 import type * as ConfigModule from '../../../../src/cli/config.js';
 
 const h = vi.hoisted(() => ({
-  tuis: [] as Array<{ started: boolean; stopped: boolean; emit: (event: 'quit', data: undefined) => void }>,
+  tuis: [] as Array<{
+    started: boolean;
+    stopped: boolean;
+    emit: (event: 'quit', data: undefined) => void;
+  }>,
   browserClosed: false,
   wsStarted: false,
   wsStopped: false,
@@ -81,13 +85,16 @@ vi.mock('../../../../src/server/websocket.js', async () => {
   };
 });
 
-vi.mock('../../../../src/server/inject-script.js', () => ({ loadInjectionScript: () => Promise.resolve('') }));
+vi.mock('../../../../src/server/inject-script.js', () => ({
+  loadInjectionScript: () => Promise.resolve(''),
+}));
 
 vi.mock('../../../../src/cli/config.js', async (importOriginal) => {
   const actual = await importOriginal<typeof ConfigModule>();
   return {
     ...actual,
-    loadConfig: () => Promise.resolve({ config: actual.getDefaultConfig(), configPath: null, fromFile: false }),
+    loadConfig: () =>
+      Promise.resolve({ config: actual.getDefaultConfig(), configPath: null, fromFile: false }),
   };
 });
 
@@ -138,7 +145,17 @@ describe('runScanCommand', () => {
 
   it('ends a --duration scan early when the TUI quits (q / Ctrl+C) and still writes the report', async () => {
     setTTY(true);
-    const run = runScanCommand(parseArgs(['http://localhost:3000', '--duration', '3600', '--format', 'json', '--output', dir]));
+    const run = runScanCommand(
+      parseArgs([
+        'http://localhost:3000',
+        '--duration',
+        '3600',
+        '--format',
+        'json',
+        '--output',
+        dir,
+      ])
+    );
     await flushMicrotasks();
     const tui = h.tuis[0];
     expect(tui?.started).toBe(true);
@@ -159,7 +176,18 @@ describe('runScanCommand', () => {
 
   it('ends a --duration scan when the duration elapses', async () => {
     setTTY(false);
-    const run = runScanCommand(parseArgs(['http://localhost:3000', '--silent', '--duration', '5', '--format', 'md', '--output', dir]));
+    const run = runScanCommand(
+      parseArgs([
+        'http://localhost:3000',
+        '--silent',
+        '--duration',
+        '5',
+        '--format',
+        'md',
+        '--output',
+        dir,
+      ])
+    );
     await flushMicrotasks();
     expect(h.browserClosed).toBe(false);
 
@@ -172,9 +200,18 @@ describe('runScanCommand', () => {
 
   it('exits with 1 when the scan found critical issues', async () => {
     setTTY(false);
-    const run = runScanCommand(parseArgs([
-      'http://localhost:3000', '--silent', '--duration', '5', '--threshold-warning', '1', '--threshold-critical', '2',
-    ]));
+    const run = runScanCommand(
+      parseArgs([
+        'http://localhost:3000',
+        '--silent',
+        '--duration',
+        '5',
+        '--threshold-warning',
+        '1',
+        '--threshold-critical',
+        '2',
+      ])
+    );
     await flushMicrotasks();
 
     // A browser connects and reports renders
@@ -182,7 +219,12 @@ describe('runScanCommand', () => {
     expect(h.messageHandler).not.toBeNull();
     for (let i = 1; i <= 5; i++) {
       const payload: RenderInfo = {
-        componentName: 'Hot', renderCount: i, renderTime: 1, phase: 'update', necessary: false, timestamp: Date.now(),
+        componentName: 'Hot',
+        renderCount: i,
+        renderTime: 1,
+        phase: 'update',
+        necessary: false,
+        timestamp: Date.now(),
       };
       h.messageHandler?.({ type: 'render', payload });
     }

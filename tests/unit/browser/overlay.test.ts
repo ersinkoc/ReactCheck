@@ -16,10 +16,16 @@ describe('Overlay', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const signals: AbortSignal[] = [];
     const add = document.addEventListener.bind(document);
-    vi.spyOn(document, 'addEventListener').mockImplementation((type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
-      if (typeof options === 'object' && options.signal) signals.push(options.signal);
-      add(type, listener, options);
-    });
+    vi.spyOn(document, 'addEventListener').mockImplementation(
+      (
+        type: string,
+        listener: EventListenerOrEventListenerObject,
+        options?: boolean | AddEventListenerOptions
+      ) => {
+        if (typeof options === 'object' && options.signal) signals.push(options.signal);
+        add(type, listener, options);
+      }
+    );
 
     const overlay = new Overlay();
     overlay.init();
@@ -49,7 +55,10 @@ describe('Overlay', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     let root: ShadowRoot | null = null;
     const attach = HTMLElement.prototype.attachShadow;
-    vi.spyOn(HTMLElement.prototype, 'attachShadow').mockImplementation(function (this: HTMLElement, init: ShadowRootInit) {
+    vi.spyOn(HTMLElement.prototype, 'attachShadow').mockImplementation(function (
+      this: HTMLElement,
+      init: ShadowRootInit
+    ) {
       root = attach.call(this, init);
       return root;
     });
@@ -57,7 +66,15 @@ describe('Overlay', () => {
     const overlay = new Overlay();
     overlay.init();
     const evil = '<img src=x onerror="window.__pwned=1">';
-    overlay.addChain({ trigger: evil, chain: [evil, 'Child'], depth: 2, totalRenders: 2, rootCause: evil, timestamp: Date.now(), isContextTriggered: false });
+    overlay.addChain({
+      trigger: evil,
+      chain: [evil, 'Child'],
+      depth: 2,
+      totalRenders: 2,
+      rootCause: evil,
+      timestamp: Date.now(),
+      isContextTriggered: false,
+    });
     (overlay as unknown as { updateChainList: () => void }).updateChainList();
 
     const list = (root as ShadowRoot | null)?.getElementById('rc-chain-list');
@@ -70,12 +87,26 @@ describe('Overlay', () => {
   it('colours renders with the configured thresholds instead of fixed 20/50', () => {
     const at = (overlay: Overlay, renderCount: number): string =>
       (overlay as unknown as { getSeverity: (r: unknown) => string }).getSeverity({
-        componentName: 'X', renderCount, renderTime: 0, phase: 'update', necessary: true, timestamp: 0,
+        componentName: 'X',
+        renderCount,
+        renderTime: 0,
+        phase: 'update',
+        necessary: true,
+        timestamp: 0,
       });
     const custom = new Overlay({ thresholds: { warning: 5, critical: 10 } });
-    expect([at(custom, 4), at(custom, 5), at(custom, 9), at(custom, 10)]).toEqual(['healthy', 'warning', 'warning', 'critical']);
+    expect([at(custom, 4), at(custom, 5), at(custom, 9), at(custom, 10)]).toEqual([
+      'healthy',
+      'warning',
+      'warning',
+      'critical',
+    ]);
     // defaults match the scanner: a count at the threshold reaches it
     const defaults = new Overlay();
-    expect([at(defaults, 19), at(defaults, 20), at(defaults, 50)]).toEqual(['healthy', 'warning', 'critical']);
+    expect([at(defaults, 19), at(defaults, 20), at(defaults, 50)]).toEqual([
+      'healthy',
+      'warning',
+      'critical',
+    ]);
   });
 });

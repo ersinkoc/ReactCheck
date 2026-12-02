@@ -13,14 +13,24 @@ import type {
   BrowserMessage,
 } from '../../types.js';
 import type { ParsedArgs } from '../args.js';
-import { getStringFlag, getBooleanFlag, getNumberFlag, normalizeTarget, parseFormatList } from '../args.js';
+import {
+  getStringFlag,
+  getBooleanFlag,
+  getNumberFlag,
+  normalizeTarget,
+  parseFormatList,
+} from '../args.js';
 import { loadConfig, configToOptions } from '../config.js';
 import { Scanner } from '../../core/scanner.js';
 import { TUI } from '../tui/index.js';
 import { Logger, LogLevel } from '../../utils/logger.js';
 import { generateId, formatDuration, formatDate } from '../../utils/format.js';
 import { colors, semantic } from '../../utils/colors.js';
-import { WebSocketServer, handleBrowserMessages, type WebSocketClient } from '../../server/websocket.js';
+import {
+  WebSocketServer,
+  handleBrowserMessages,
+  type WebSocketClient,
+} from '../../server/websocket.js';
 import { BrowserLauncher, isPuppeteerAvailable } from '../../server/browser.js';
 import { loadInjectionScript } from '../../server/inject-script.js';
 import { ProxyServer } from '../../server/proxy.js';
@@ -38,10 +48,15 @@ const logger = new Logger({ prefix: 'scan', level: LogLevel.INFO });
  * terminal, never in CI, and never when REACTCHECK_NO_INSTALL is set
  * @returns true when auto-install is allowed
  */
-export function canAutoInstall(env: NodeJS.ProcessEnv = process.env, isTTY: boolean = process.stdin.isTTY === true && process.stdout.isTTY === true): boolean {
+export function canAutoInstall(
+  env: NodeJS.ProcessEnv = process.env,
+  isTTY: boolean = process.stdin.isTTY === true && process.stdout.isTTY === true
+): boolean {
   if (!isTTY) return false;
-  if (env['CI'] !== undefined && env['CI'] !== '' && env['CI'] !== 'false' && env['CI'] !== '0') return false;
-  if (env['REACTCHECK_NO_INSTALL'] !== undefined && env['REACTCHECK_NO_INSTALL'] !== '') return false;
+  if (env['CI'] !== undefined && env['CI'] !== '' && env['CI'] !== 'false' && env['CI'] !== '0')
+    return false;
+  if (env['REACTCHECK_NO_INSTALL'] !== undefined && env['REACTCHECK_NO_INSTALL'] !== '')
+    return false;
   return true;
 }
 
@@ -81,23 +96,34 @@ function defaultInstallDeps(): PuppeteerInstallDeps {
  * @param deps - Installer hooks
  * @returns true when Puppeteer is available and the scan can continue
  */
-export async function installPuppeteer(deps: PuppeteerInstallDeps = defaultInstallDeps()): Promise<boolean> {
+export async function installPuppeteer(
+  deps: PuppeteerInstallDeps = defaultInstallDeps()
+): Promise<boolean> {
   const { installDir, print } = deps;
   print('');
   print(colors.cyan + '📦 Puppeteer is required for browser automation.' + colors.reset);
-  print(colors.gray + `   Installing puppeteer into ${installDir} (this may take a minute)` + colors.reset);
+  print(
+    colors.gray +
+      `   Installing puppeteer into ${installDir} (this may take a minute)` +
+      colors.reset
+  );
   print('');
 
   try {
     mkdirSync(installDir, { recursive: true });
     const manifest = joinPath(installDir, 'package.json');
     if (!existsSync(manifest)) {
-      writeFileSync(manifest, JSON.stringify({ name: 'react-check-puppeteer', private: true }, null, 2) + '\n');
+      writeFileSync(
+        manifest,
+        JSON.stringify({ name: 'react-check-puppeteer', private: true }, null, 2) + '\n'
+      );
     }
     deps.run('npm install puppeteer --no-audit --no-fund', installDir);
   } catch (error) {
     print('');
-    logger.error(`Failed to install puppeteer automatically: ${error instanceof Error ? error.message : String(error)}`);
+    logger.error(
+      `Failed to install puppeteer automatically: ${error instanceof Error ? error.message : String(error)}`
+    );
     printManualInstallHelp();
     return false;
   }
@@ -119,7 +145,9 @@ export async function installPuppeteer(deps: PuppeteerInstallDeps = defaultInsta
  * Explain how to install Puppeteer by hand
  */
 function printManualInstallHelp(): void {
-  logger.info('Install it in your project and run react-check from there: npm install --save-dev puppeteer @oxog/react-check');
+  logger.info(
+    'Install it in your project and run react-check from there: npm install --save-dev puppeteer @oxog/react-check'
+  );
   logger.info('Or install both globally: npm install -g @oxog/react-check puppeteer');
   logger.info('Or use --proxy mode and open the proxied URL in your own browser.');
   logger.info('Set REACTCHECK_NO_INSTALL=1 to skip the automatic install.');
@@ -202,8 +230,10 @@ export function parseScanOptions(args: ParsedArgs): ScanOptions {
   const format = getStringFlag(args, 'format') ?? 'all';
   const provided = args.provided;
   // An explicit --format or --output implies that reports are wanted
-  const reportRequested = getBooleanFlag(args, 'report') ||
-    (provided?.has('format') ?? false) || (provided?.has('output') ?? false);
+  const reportRequested =
+    getBooleanFlag(args, 'report') ||
+    (provided?.has('format') ?? false) ||
+    (provided?.has('output') ?? false);
   return {
     target: normalizeTarget(args.target ?? 'localhost:3000'),
     proxy: getBooleanFlag(args, 'proxy'),
@@ -244,8 +274,12 @@ export function mergeScanOptions(
   const given = (flag: string): boolean => provided?.has(flag) ?? true;
   return {
     ...options,
-    thresholdCritical: given('threshold-critical') ? options.thresholdCritical : configOptions.thresholds.critical,
-    thresholdWarning: given('threshold-warning') ? options.thresholdWarning : configOptions.thresholds.warning,
+    thresholdCritical: given('threshold-critical')
+      ? options.thresholdCritical
+      : configOptions.thresholds.critical,
+    thresholdWarning: given('threshold-warning')
+      ? options.thresholdWarning
+      : configOptions.thresholds.warning,
     fpsThreshold: given('fps-threshold') ? options.fpsThreshold : configOptions.thresholds.fps,
     output: given('output') ? options.output : configOptions.report.output,
     formats: given('format') ? options.formats : configOptions.report.formats,
@@ -357,7 +391,8 @@ export async function runScanCommand(args: ParsedArgs): Promise<number> {
   setupScannerEvents(session);
 
   // Start TUI if not silent and not proxy mode and not webui mode and stdin is a TTY
-  const useTUI = !mergedOptions.silent && !mergedOptions.proxy && !mergedOptions.webui && process.stdin.isTTY;
+  const useTUI =
+    !mergedOptions.silent && !mergedOptions.proxy && !mergedOptions.webui && process.stdin.isTTY;
   if (useTUI) {
     session.tui = new TUI(mergedOptions.target);
     setupTUIEvents(session);
@@ -420,12 +455,24 @@ export async function runScanCommand(args: ParsedArgs): Promise<number> {
             // Send start command
             client.send(JSON.stringify({ type: 'start' }));
             // Overlay colours use the same thresholds as the scan
-            client.send(JSON.stringify({
-              type: 'config',
-              payload: { thresholds: { warning: mergedOptions.thresholdWarning, critical: mergedOptions.thresholdCritical } },
-            }));
+            client.send(
+              JSON.stringify({
+                type: 'config',
+                payload: {
+                  thresholds: {
+                    warning: mergedOptions.thresholdWarning,
+                    critical: mergedOptions.thresholdCritical,
+                  },
+                },
+              })
+            );
             // Send current overlay state
-            client.send(JSON.stringify({ type: 'toggle-overlay', payload: { enabled: session.overlayEnabled } }));
+            client.send(
+              JSON.stringify({
+                type: 'toggle-overlay',
+                payload: { enabled: session.overlayEnabled },
+              })
+            );
             break;
           case 'error':
             logger.error('Browser error:', (message.payload as { message: string }).message);
@@ -474,15 +521,32 @@ export async function runScanCommand(args: ParsedArgs): Promise<number> {
       // eslint-disable-next-line no-console
       console.log('');
       // eslint-disable-next-line no-console
-      console.log(colors.cyan + colors.bold + '╔═══════════════════════════════════════════════════════════╗' + colors.reset);
+      console.log(
+        colors.cyan +
+          colors.bold +
+          '╔═══════════════════════════════════════════════════════════╗' +
+          colors.reset
+      );
       // eslint-disable-next-line no-console
-      console.log(colors.cyan + colors.bold + '║                    PROXY MODE ACTIVE                      ║' + colors.reset);
+      console.log(
+        colors.cyan +
+          colors.bold +
+          '║                    PROXY MODE ACTIVE                      ║' +
+          colors.reset
+      );
       // eslint-disable-next-line no-console
-      console.log(colors.cyan + colors.bold + '╚═══════════════════════════════════════════════════════════╝' + colors.reset);
+      console.log(
+        colors.cyan +
+          colors.bold +
+          '╚═══════════════════════════════════════════════════════════╝' +
+          colors.reset
+      );
       // eslint-disable-next-line no-console
       console.log('');
       // eslint-disable-next-line no-console
-      console.log(`  Open ${colors.cyan}${proxiedPage}${colors.reset} (proxies ${mergedOptions.target}) in any browser.`);
+      console.log(
+        `  Open ${colors.cyan}${proxiedPage}${colors.reset} (proxies ${mergedOptions.target}) in any browser.`
+      );
       // eslint-disable-next-line no-console
       console.log('');
       // eslint-disable-next-line no-console
@@ -490,7 +554,11 @@ export async function runScanCommand(args: ParsedArgs): Promise<number> {
       // eslint-disable-next-line no-console
       console.log('');
       // eslint-disable-next-line no-console
-      console.log(colors.yellow + `  <script src="${proxyUrl}/__reactcheck__/scanner.js"></script>` + colors.reset);
+      console.log(
+        colors.yellow +
+          `  <script src="${proxyUrl}/__reactcheck__/scanner.js"></script>` +
+          colors.reset
+      );
       // eslint-disable-next-line no-console
       console.log('');
       // eslint-disable-next-line no-console
@@ -525,7 +593,6 @@ export async function runScanCommand(args: ParsedArgs): Promise<number> {
       logger.info('Launching Puppeteer browser for target URL...');
       await session.browser.launch();
       logger.info('Puppeteer browser launched successfully, now scanning target...');
-
     }
 
     // Wait based on mode
@@ -659,8 +726,8 @@ function setupScannerEvents(session: ScanSession): void {
   scanner.on('fix', (suggestion) => {
     // One entry per component and fix; a newer suggestion replaces the old one
     // so its numbers and severity stay current
-    const index = session.suggestions.findIndex((s) =>
-      s.componentName === suggestion.componentName && s.fix === suggestion.fix
+    const index = session.suggestions.findIndex(
+      (s) => s.componentName === suggestion.componentName && s.fix === suggestion.fix
     );
     if (index === -1) {
       session.suggestions.push(suggestion);
@@ -705,7 +772,10 @@ function setupTUIEvents(session: ScanSession): void {
   tui.on('generateReport', () => {
     const report = generateReport(session);
     saveReport(report, session.options).catch((error: unknown) => {
-      logger.error('Failed to save report:', error instanceof Error ? error.message : String(error));
+      logger.error(
+        'Failed to save report:',
+        error instanceof Error ? error.message : String(error)
+      );
     });
   });
 
@@ -922,7 +992,11 @@ function printFixSuggestions(suggestions: FixSuggestion[]): void {
 
   if (suggestions.length > toShow.length) {
     // eslint-disable-next-line no-console
-    console.log(colors.gray + `  ... and ${suggestions.length - toShow.length} more suggestions` + colors.reset);
+    console.log(
+      colors.gray +
+        `  ... and ${suggestions.length - toShow.length} more suggestions` +
+        colors.reset
+    );
     // eslint-disable-next-line no-console
     console.log('');
   }
@@ -958,7 +1032,7 @@ function setupWebUIEvents(session: ScanSession): void {
   });
 
   scanner.on('severityChange', ({ component }) => {
-    const stats = scanner.getSnapshot().find(c => c.name === component);
+    const stats = scanner.getSnapshot().find((c) => c.name === component);
     if (stats) {
       webui.updateComponent(stats);
     }

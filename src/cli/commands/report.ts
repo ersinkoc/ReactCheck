@@ -37,7 +37,9 @@ export async function runReportCommand(args: ParsedArgs): Promise<number> {
   try {
     report = parseJSONReport(content);
   } catch (error) {
-    logger.error(`${input} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
+    logger.error(
+      `${input} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`
+    );
     return 2;
   }
 

@@ -80,14 +80,20 @@ export function commit(
   rendered: Set<string>,
   newProps: Record<string, Record<string, unknown>> = {}
 ): FiberNode {
-  const clone = (fiber: FiberNode, parent: FiberNode | null, parentRendered: boolean): FiberNode => {
+  const clone = (
+    fiber: FiberNode,
+    parent: FiberNode | null,
+    parentRendered: boolean
+  ): FiberNode => {
     const name = (fiber.type as { name?: string } | null)?.name ?? 'Root';
     const didRender = rendered.has(name);
     const next: FiberNode = {
       ...fiber,
       return: parent,
       alternate: fiber,
-      memoizedProps: newProps[name] ?? (parentRendered ? { ...(fiber.memoizedProps ?? {}) } : fiber.memoizedProps),
+      memoizedProps:
+        newProps[name] ??
+        (parentRendered ? { ...(fiber.memoizedProps ?? {}) } : fiber.memoizedProps),
       flags: didRender ? 1 : 0,
       child: null,
       sibling: null,

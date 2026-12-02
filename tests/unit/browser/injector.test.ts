@@ -103,7 +103,9 @@ describe('installReactCheck', () => {
     current = commit(current, new Set(['Child']), { Child: { a: 2 } });
     hook.onCommitFiberRoot(1, { current }, undefined);
 
-    const renders = ws.sent.filter((m) => m.type === 'render').map((m) => (m.payload as { componentName: string }).componentName);
+    const renders = ws.sent
+      .filter((m) => m.type === 'render')
+      .map((m) => (m.payload as { componentName: string }).componentName);
     expect(renders).toEqual(['App', 'Child', 'Child']);
     // 'ready' only once (1.2.0 sent it again when "start" re-hooked React)
     expect(ws.sent.filter((m) => m.type === 'ready')).toHaveLength(1);
@@ -115,7 +117,8 @@ describe('installReactCheck', () => {
     const ws = FakeWebSocket.instances[0]!;
     ws.open();
     ws.receive({ type: 'start' });
-    const ready = (): string[] => ws.sent.filter((m) => m.type === 'ready').map((m) => (m.payload).reactVersion);
+    const ready = (): string[] =>
+      ws.sent.filter((m) => m.type === 'ready').map((m) => m.payload.reactVersion);
     expect(ready()).toEqual(['unknown']);
 
     // React loads after the injected script and registers its renderer
@@ -132,8 +135,17 @@ describe('installReactCheck', () => {
     const ws = FakeWebSocket.instances[0]!;
     ws.open();
     ws.receive({ type: 'config', payload: { thresholds: { warning: 3, critical: 6 } } });
-    const overlay = (injector as unknown as { overlay: { getSeverity: (r: unknown) => string } }).overlay;
-    const at = (renderCount: number): string => overlay.getSeverity({ componentName: 'X', renderCount, renderTime: 0, phase: 'update', necessary: true, timestamp: 0 });
+    const overlay = (injector as unknown as { overlay: { getSeverity: (r: unknown) => string } })
+      .overlay;
+    const at = (renderCount: number): string =>
+      overlay.getSeverity({
+        componentName: 'X',
+        renderCount,
+        renderTime: 0,
+        phase: 'update',
+        necessary: true,
+        timestamp: 0,
+      });
     expect([at(2), at(3), at(6)]).toEqual(['healthy', 'warning', 'critical']);
   });
 
@@ -200,7 +212,11 @@ describe('installReactCheck', () => {
     expect(FakeWebSocket.instances).toHaveLength(2);
 
     const hook = win.__REACT_DEVTOOLS_GLOBAL_HOOK__!;
-    const big = makeFiber({ name: 'Root', tag: FiberTag.HostRoot, children: Array.from({ length: 6000 }, () => ({ name: 'Row' })) });
+    const big = makeFiber({
+      name: 'Root',
+      tag: FiberTag.HostRoot,
+      children: Array.from({ length: 6000 }, () => ({ name: 'Row' })),
+    });
     hook.onCommitFiberRoot(1, { current: big }, undefined);
 
     const ws2 = FakeWebSocket.instances[1]!;
@@ -212,7 +228,10 @@ describe('installReactCheck', () => {
   it('reports measured FPS over the socket', () => {
     const win = freshWindow();
     let rafCallback: (() => void) | null = null;
-    const raf = vi.fn((cb: () => void) => { rafCallback = cb; return 1; });
+    const raf = vi.fn((cb: () => void) => {
+      rafCallback = cb;
+      return 1;
+    });
     (win as unknown as { requestAnimationFrame: unknown }).requestAnimationFrame = raf;
     injector = installReactCheck(win);
     const ws = FakeWebSocket.instances[0]!;

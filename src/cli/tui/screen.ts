@@ -83,11 +83,7 @@ export class ScreenBuffer {
    * @param height - Buffer height
    * @param output - Output stream
    */
-  constructor(
-    width?: number,
-    height?: number,
-    output: NodeJS.WriteStream = process.stdout
-  ) {
+  constructor(width?: number, height?: number, output: NodeJS.WriteStream = process.stdout) {
     this.output = output;
     this.width = width ?? output.columns ?? 80;
     this.height = height ?? output.rows ?? 24;
@@ -182,11 +178,7 @@ export class ScreenBuffer {
     const cleanChar = stripAnsi(char);
     const charToWrite = cleanChar[0] ?? ' ';
 
-    if (
-      cell.char !== charToWrite ||
-      cell.fg !== fg ||
-      cell.bg !== bg
-    ) {
+    if (cell.char !== charToWrite || cell.fg !== fg || cell.bg !== bg) {
       cell.char = charToWrite;
       cell.fg = fg;
       cell.bg = bg;
@@ -363,9 +355,7 @@ export class ScreenBuffer {
     }
 
     // Save current buffer as previous
-    this.prevBuffer = this.buffer.map((row) =>
-      row.map((cell) => ({ ...cell }))
-    );
+    this.prevBuffer = this.buffer.map((row) => row.map((cell) => ({ ...cell })));
   }
 
   /**

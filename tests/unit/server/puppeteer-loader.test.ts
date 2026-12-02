@@ -12,15 +12,26 @@ vi.mock('puppeteer', () => {
   throw new Error("Cannot find package 'puppeteer'");
 });
 
-const { getPuppeteerInstallDir, loadPuppeteer } = await import('../../../src/server/puppeteer-loader.js');
+const { getPuppeteerInstallDir, loadPuppeteer } =
+  await import('../../../src/server/puppeteer-loader.js');
 
 describe('getPuppeteerInstallDir', () => {
   it('uses REACTCHECK_PUPPETEER_DIR, then the platform cache directory', () => {
-    expect(getPuppeteerInstallDir({ REACTCHECK_PUPPETEER_DIR: '/x/y' }, 'linux', '/home/u')).toBe('/x/y');
-    expect(getPuppeteerInstallDir({}, 'linux', '/home/u')).toBe(join('/home/u', '.cache', 'react-check', 'puppeteer'));
-    expect(getPuppeteerInstallDir({ XDG_CACHE_HOME: '/c' }, 'darwin', '/home/u')).toBe(join('/c', 'react-check', 'puppeteer'));
-    expect(getPuppeteerInstallDir({ LOCALAPPDATA: 'C:\\L' }, 'win32', 'C:\\U')).toBe(join('C:\\L', 'react-check', 'puppeteer'));
-    expect(getPuppeteerInstallDir({}, 'win32', '/u')).toBe(join('/u', 'AppData', 'Local', 'react-check', 'puppeteer'));
+    expect(getPuppeteerInstallDir({ REACTCHECK_PUPPETEER_DIR: '/x/y' }, 'linux', '/home/u')).toBe(
+      '/x/y'
+    );
+    expect(getPuppeteerInstallDir({}, 'linux', '/home/u')).toBe(
+      join('/home/u', '.cache', 'react-check', 'puppeteer')
+    );
+    expect(getPuppeteerInstallDir({ XDG_CACHE_HOME: '/c' }, 'darwin', '/home/u')).toBe(
+      join('/c', 'react-check', 'puppeteer')
+    );
+    expect(getPuppeteerInstallDir({ LOCALAPPDATA: 'C:\\L' }, 'win32', 'C:\\U')).toBe(
+      join('C:\\L', 'react-check', 'puppeteer')
+    );
+    expect(getPuppeteerInstallDir({}, 'win32', '/u')).toBe(
+      join('/u', 'AppData', 'Local', 'react-check', 'puppeteer')
+    );
   });
 });
 
@@ -34,7 +45,10 @@ describe('loadPuppeteer', () => {
     const dir = mkdtempSync(join(tmpdir(), 'rc-puppeteer-'));
     dirs.push(dir);
     mkdirSync(join(dir, 'node_modules', 'puppeteer'), { recursive: true });
-    writeFileSync(join(dir, 'node_modules', 'puppeteer', 'package.json'), '{"name":"puppeteer","main":"index.js"}');
+    writeFileSync(
+      join(dir, 'node_modules', 'puppeteer', 'package.json'),
+      '{"name":"puppeteer","main":"index.js"}'
+    );
     writeFileSync(join(dir, 'node_modules', 'puppeteer', 'index.js'), body);
     return dir;
   };

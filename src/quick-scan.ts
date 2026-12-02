@@ -56,7 +56,10 @@ export interface QuickScanOptions {
  * @throws ReactCheckError BROWSER_LAUNCH_FAILED when Puppeteer is missing or the
  *   browser cannot start, REACT_NOT_FOUND when no React render was observed
  */
-export async function quickScan(url: string, options: QuickScanOptions = {}): Promise<SessionReport> {
+export async function quickScan(
+  url: string,
+  options: QuickScanOptions = {}
+): Promise<SessionReport> {
   if (!(await isPuppeteerAvailable())) {
     throw new ReactCheckError(
       ErrorCode.BROWSER_LAUNCH_FAILED,
@@ -103,7 +106,9 @@ export async function quickScan(url: string, options: QuickScanOptions = {}): Pr
             break;
           case 'ready':
             client.send(JSON.stringify({ type: 'start' }));
-            client.send(JSON.stringify({ type: 'config', payload: { thresholds: { warning, critical } } }));
+            client.send(
+              JSON.stringify({ type: 'config', payload: { thresholds: { warning, critical } } })
+            );
             break;
           default:
             break;

@@ -136,7 +136,7 @@ async function loadConfigFile(path: string): Promise<ReactCheckConfig | null> {
     if (path.endsWith('.js') || path.endsWith('.mjs') || path.endsWith('.cjs')) {
       // Dynamic import for JS configs
       const fileUrl = pathToFileURL(resolvePath(path)).href;
-      const module = await import(fileUrl) as { default?: ReactCheckConfig };
+      const module = (await import(fileUrl)) as { default?: ReactCheckConfig };
       return module.default ?? null;
     }
 
@@ -198,11 +198,7 @@ export function validateConfig(config: ReactCheckConfig): string[] {
       errors.push('thresholds.warning must be a positive number');
     }
 
-    if (
-      critical !== undefined &&
-      warning !== undefined &&
-      critical <= warning
-    ) {
+    if (critical !== undefined && warning !== undefined && critical <= warning) {
       errors.push('thresholds.critical must be greater than thresholds.warning');
     }
 

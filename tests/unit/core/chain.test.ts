@@ -13,7 +13,9 @@ describe('ChainAnalyzer', () => {
     analyzer = new ChainAnalyzer({ windowSize: 100, minChainDepth: 2 });
   });
 
-  const createRender = (overrides: Partial<RenderInfo> & { contextTriggered?: boolean } = {}): RenderInfo => ({
+  const createRender = (
+    overrides: Partial<RenderInfo> & { contextTriggered?: boolean } = {}
+  ): RenderInfo => ({
     componentName: 'TestComponent',
     renderCount: 1,
     renderTime: 5,
@@ -471,7 +473,7 @@ describe('ChainAnalyzer', () => {
       const chainListener = vi.fn();
       const smallAnalyzer = new ChainAnalyzer({
         windowSize: 100,
-        minChainDepth: 5  // Require 5 renders
+        minChainDepth: 5, // Require 5 renders
       });
       smallAnalyzer.on('chain', chainListener);
 
@@ -499,9 +501,11 @@ describe('ChainAnalyzer', () => {
 
       // Create a chain with shared components
       testAnalyzer.setParent('B', 'A');
-      testAnalyzer.setParent('C', 'A');  // Both B and C have A as parent
+      testAnalyzer.setParent('C', 'A'); // Both B and C have A as parent
 
-      testAnalyzer.addRender(createRender({ componentName: 'A', timestamp: now, changedState: ['x'] }));
+      testAnalyzer.addRender(
+        createRender({ componentName: 'A', timestamp: now, changedState: ['x'] })
+      );
       testAnalyzer.addRender(createRender({ componentName: 'B', timestamp: now + 1 }), 'A');
       testAnalyzer.addRender(createRender({ componentName: 'C', timestamp: now + 2 }), 'A');
 
@@ -522,8 +526,13 @@ describe('ChainAnalyzer', () => {
       analyzer.setParent('NonRenderingParent', 'Root');
 
       // Only Child and Root render
-      analyzer.addRender(createRender({ componentName: 'Root', timestamp: now, changedState: ['x'] }));
-      analyzer.addRender(createRender({ componentName: 'Child', timestamp: now + 1 }), 'NonRenderingParent');
+      analyzer.addRender(
+        createRender({ componentName: 'Root', timestamp: now, changedState: ['x'] })
+      );
+      analyzer.addRender(
+        createRender({ componentName: 'Child', timestamp: now + 1 }),
+        'NonRenderingParent'
+      );
 
       await new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -540,8 +549,13 @@ describe('ChainAnalyzer', () => {
       analyzer.on('chain', chainListener);
       analyzer.setParent('Child', 'Parent');
       const boundary = 16 * 1_000_000 - 1; // last ms of a bucket
-      analyzer.addRender(createRender({ componentName: 'Parent', timestamp: boundary, changedState: ['x'] }));
-      analyzer.addRender(createRender({ componentName: 'Child', timestamp: boundary + 1 }), 'Parent');
+      analyzer.addRender(
+        createRender({ componentName: 'Parent', timestamp: boundary, changedState: ['x'] })
+      );
+      analyzer.addRender(
+        createRender({ componentName: 'Child', timestamp: boundary + 1 }),
+        'Parent'
+      );
       expect(chainListener).toHaveBeenCalled();
       expect(chainListener.mock.calls[0]![0].chain).toEqual(['Parent', 'Child']);
     });
@@ -558,15 +572,20 @@ describe('ChainAnalyzer', () => {
       testAnalyzer.setParent('Child', 'Parent');
 
       // Add renders that form a chain
-      testAnalyzer.addRender(createRender({
-        componentName: 'Parent',
-        timestamp: now,
-        phase: 'update'
-      }));
-      testAnalyzer.addRender(createRender({
-        componentName: 'Child',
-        timestamp: now + 1
-      }), 'Parent');
+      testAnalyzer.addRender(
+        createRender({
+          componentName: 'Parent',
+          timestamp: now,
+          phase: 'update',
+        })
+      );
+      testAnalyzer.addRender(
+        createRender({
+          componentName: 'Child',
+          timestamp: now + 1,
+        }),
+        'Parent'
+      );
 
       await new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -587,18 +606,23 @@ describe('ChainAnalyzer', () => {
 
       analyzer.setParent('Child', 'Parent');
 
-      analyzer.addRender(createRender({
-        componentName: 'Parent',
-        timestamp: now,
-        contextTriggered: true,
-        changedProps: [],
-        changedState: []
-      }));
-      analyzer.addRender(createRender({
-        componentName: 'Child',
-        timestamp: now + 1,
-        contextTriggered: true
-      }), 'Parent');
+      analyzer.addRender(
+        createRender({
+          componentName: 'Parent',
+          timestamp: now,
+          contextTriggered: true,
+          changedProps: [],
+          changedState: [],
+        })
+      );
+      analyzer.addRender(
+        createRender({
+          componentName: 'Child',
+          timestamp: now + 1,
+          contextTriggered: true,
+        }),
+        'Parent'
+      );
 
       await new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -618,18 +642,23 @@ describe('ChainAnalyzer', () => {
       analyzer.setParent('Child', 'Parent');
 
       // Render with no specific trigger (just re-render)
-      analyzer.addRender(createRender({
-        componentName: 'Parent',
-        timestamp: now,
-        phase: 'update',
-        changedProps: [],
-        changedState: [],
-        contextTriggered: false
-      }));
-      analyzer.addRender(createRender({
-        componentName: 'Child',
-        timestamp: now + 1
-      }), 'Parent');
+      analyzer.addRender(
+        createRender({
+          componentName: 'Parent',
+          timestamp: now,
+          phase: 'update',
+          changedProps: [],
+          changedState: [],
+          contextTriggered: false,
+        })
+      );
+      analyzer.addRender(
+        createRender({
+          componentName: 'Child',
+          timestamp: now + 1,
+        }),
+        'Parent'
+      );
 
       await new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -651,15 +680,20 @@ describe('ChainAnalyzer', () => {
       analyzer.setParent('Child', 'Parent');
 
       // Many props changed
-      analyzer.addRender(createRender({
-        componentName: 'Parent',
-        timestamp: now,
-        changedProps: ['prop1', 'prop2', 'prop3', 'prop4', 'prop5']
-      }));
-      analyzer.addRender(createRender({
-        componentName: 'Child',
-        timestamp: now + 1
-      }), 'Parent');
+      analyzer.addRender(
+        createRender({
+          componentName: 'Parent',
+          timestamp: now,
+          changedProps: ['prop1', 'prop2', 'prop3', 'prop4', 'prop5'],
+        })
+      );
+      analyzer.addRender(
+        createRender({
+          componentName: 'Child',
+          timestamp: now + 1,
+        }),
+        'Parent'
+      );
 
       await new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -685,7 +719,9 @@ describe('ChainAnalyzer', () => {
       analyzer.setParent('C', 'A');
       analyzer.setParent('D', 'B');
 
-      analyzer.addRender(createRender({ componentName: 'Root', timestamp: now, changedState: ['x'] }));
+      analyzer.addRender(
+        createRender({ componentName: 'Root', timestamp: now, changedState: ['x'] })
+      );
       analyzer.addRender(createRender({ componentName: 'A', timestamp: now + 1 }), 'Root');
       analyzer.addRender(createRender({ componentName: 'B', timestamp: now + 2 }), 'Root');
       analyzer.addRender(createRender({ componentName: 'C', timestamp: now + 3 }), 'A');
@@ -709,7 +745,9 @@ describe('ChainAnalyzer', () => {
       const now = Date.now();
 
       // Add renders without parent relationship
-      testAnalyzer.addRender(createRender({ componentName: 'Orphan1', timestamp: now, changedState: ['x'] }));
+      testAnalyzer.addRender(
+        createRender({ componentName: 'Orphan1', timestamp: now, changedState: ['x'] })
+      );
       testAnalyzer.addRender(createRender({ componentName: 'Orphan2', timestamp: now + 1 }));
 
       await new Promise((resolve) => setTimeout(resolve, 50));

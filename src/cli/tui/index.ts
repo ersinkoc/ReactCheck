@@ -3,7 +3,12 @@
  * @packageDocumentation
  */
 
-import type { ComponentStats, SessionSummary, FixSuggestion, RenderChainInfo } from '../../types.js';
+import type {
+  ComponentStats,
+  SessionSummary,
+  FixSuggestion,
+  RenderChainInfo,
+} from '../../types.js';
 import { colors, semantic, getSeverityEmoji } from '../../utils/colors.js';
 import { formatDuration, formatNumber, formatFps, formatRenderTime } from '../../utils/format.js';
 import { ScreenBuffer } from './screen.js';
@@ -159,14 +164,26 @@ export class TUI extends EventEmitter<TUIEvents> {
     // Actions
     this.keys.bind('enter', () => this.handleSelect());
     this.keys.bind('escape', () => this.handleBack());
-    this.keys.bind('q', () => { this.emit('quit', undefined); });
-    this.keys.bind('ctrl+c', () => { this.emit('quit', undefined); });
-    this.keys.bind('p', () => { this.emit('togglePause', undefined); });
-    this.keys.bind('r', () => { this.emit('generateReport', undefined); });
-    this.keys.bind('s', () => { this.emit('openSettings', undefined); });
+    this.keys.bind('q', () => {
+      this.emit('quit', undefined);
+    });
+    this.keys.bind('ctrl+c', () => {
+      this.emit('quit', undefined);
+    });
+    this.keys.bind('p', () => {
+      this.emit('togglePause', undefined);
+    });
+    this.keys.bind('r', () => {
+      this.emit('generateReport', undefined);
+    });
+    this.keys.bind('s', () => {
+      this.emit('openSettings', undefined);
+    });
     this.keys.bind('f', () => this.showFixSuggestions());
     this.keys.bind('c', () => this.showRenderChain());
-    this.keys.bind('o', () => { this.emit('toggleOverlay', undefined); });
+    this.keys.bind('o', () => {
+      this.emit('toggleOverlay', undefined);
+    });
   }
 
   /**
@@ -334,12 +351,12 @@ export class TUI extends EventEmitter<TUIEvents> {
     const { summary } = this.state;
 
     // Summary line
-    const criticalText = summary.criticalIssues > 0
-      ? `${getSeverityEmoji('critical')} Critical: ${summary.criticalIssues}  `
-      : '';
-    const warningText = summary.warnings > 0
-      ? `${getSeverityEmoji('warning')} Warning: ${summary.warnings}  `
-      : '';
+    const criticalText =
+      summary.criticalIssues > 0
+        ? `${getSeverityEmoji('critical')} Critical: ${summary.criticalIssues}  `
+        : '';
+    const warningText =
+      summary.warnings > 0 ? `${getSeverityEmoji('warning')} Warning: ${summary.warnings}  ` : '';
     const healthyText = `${getSeverityEmoji('healthy')} Healthy: ${summary.healthy}`;
 
     this.screen.writeText(x, y, criticalText + warningText + healthyText, width);
@@ -366,7 +383,9 @@ export class TUI extends EventEmitter<TUIEvents> {
     lines.push('');
 
     // Statistics
-    lines.push(`${getSeverityEmoji(component.severity)} Severity: ${component.severity.toUpperCase()}`);
+    lines.push(
+      `${getSeverityEmoji(component.severity)} Severity: ${component.severity.toUpperCase()}`
+    );
     lines.push(`Total Renders: ${formatNumber(component.renders)}`);
     lines.push(`Unnecessary Renders: ${formatNumber(component.unnecessary)}`);
     lines.push(`Avg Render Time: ${formatRenderTime(component.avgRenderTime)}`);
@@ -414,14 +433,23 @@ export class TUI extends EventEmitter<TUIEvents> {
 
       // Suggestion header
       const severityEmoji = getSeverityEmoji(suggestion.severity);
-      this.screen.writeText(x, row++, `${severityEmoji} ${colors.bold}${suggestion.fix}${colors.reset}`);
+      this.screen.writeText(
+        x,
+        row++,
+        `${severityEmoji} ${colors.bold}${suggestion.fix}${colors.reset}`
+      );
 
       // Issue
       this.screen.writeText(x + 2, row++, suggestion.issue, width - 2);
 
       // Cause
       if (row < y + height) {
-        this.screen.writeText(x + 2, row++, colors.gray + suggestion.cause + colors.reset, width - 2);
+        this.screen.writeText(
+          x + 2,
+          row++,
+          colors.gray + suggestion.cause + colors.reset,
+          width - 2
+        );
       }
 
       // Code after (truncated)
@@ -458,10 +486,12 @@ export class TUI extends EventEmitter<TUIEvents> {
       this.screen.writeText(x, row++, colors.bold + `Trigger: ${chain.trigger}` + colors.reset);
 
       // Chain visualization
-      const chainStr = chain.chain.map((c, i) => {
-        if (i === 0) return colors.red + c + colors.reset;
-        return colors.yellow + c + colors.reset;
-      }).join(' → ');
+      const chainStr = chain.chain
+        .map((c, i) => {
+          if (i === 0) return colors.red + c + colors.reset;
+          return colors.yellow + c + colors.reset;
+        })
+        .join(' → ');
 
       this.screen.writeText(x + 2, row++, chainStr, width - 2);
 
@@ -481,9 +511,10 @@ export class TUI extends EventEmitter<TUIEvents> {
    */
   private renderFooter(x: number, y: number, width: number): void {
     const overlayStatus = this.state.overlayEnabled ? 'on' : 'off';
-    const bindings = this.state.view === 'list'
-      ? `[j/k] Navigate  [Enter] Details  [f] Fix  [c] Chain  [o] Overlay:${overlayStatus}  [r] Report  [p] Pause  [q] Quit`
-      : `[Esc] Back  [f] Fix  [c] Chain  [o] Overlay:${overlayStatus}  [r] Report  [p] Pause  [q] Quit`;
+    const bindings =
+      this.state.view === 'list'
+        ? `[j/k] Navigate  [Enter] Details  [f] Fix  [c] Chain  [o] Overlay:${overlayStatus}  [r] Report  [p] Pause  [q] Quit`
+        : `[Esc] Back  [f] Fix  [c] Chain  [o] Overlay:${overlayStatus}  [r] Report  [p] Pause  [q] Quit`;
 
     this.screen.writeText(x, y, colors.gray + bindings + colors.reset, width);
   }

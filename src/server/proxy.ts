@@ -178,11 +178,7 @@ export class ProxyServer extends EventEmitter<ProxyServerEvents> {
    * @param res - Server response
    * @param targetUrl - Target URL
    */
-  private proxyRequest(
-    req: IncomingMessage,
-    res: ServerResponse,
-    targetUrl: URL
-  ): Promise<void> {
+  private proxyRequest(req: IncomingMessage, res: ServerResponse, targetUrl: URL): Promise<void> {
     return new Promise((resolve, reject) => {
       const isHttps = targetUrl.protocol === 'https:';
       const requestFn = isHttps ? httpsRequest : httpRequest;
@@ -205,8 +201,13 @@ export class ProxyServer extends EventEmitter<ProxyServerEvents> {
         const contentType = proxyRes.headers['content-type'] ?? '';
 
         // Check if this is (uncompressed) HTML
-        const contentEncoding = String(proxyRes.headers['content-encoding'] ?? 'identity').toLowerCase();
-        if (contentType.includes('text/html') && (contentEncoding === 'identity' || contentEncoding === '')) {
+        const contentEncoding = String(
+          proxyRes.headers['content-encoding'] ?? 'identity'
+        ).toLowerCase();
+        if (
+          contentType.includes('text/html') &&
+          (contentEncoding === 'identity' || contentEncoding === '')
+        ) {
           this.injectAndRespond(proxyRes, res, targetUrl.href);
           resolve();
           return;
@@ -234,11 +235,7 @@ export class ProxyServer extends EventEmitter<ProxyServerEvents> {
    * @param res - Client response
    * @param url - Request URL
    */
-  private injectAndRespond(
-    proxyRes: IncomingMessage,
-    res: ServerResponse,
-    url: string
-  ): void {
+  private injectAndRespond(proxyRes: IncomingMessage, res: ServerResponse, url: string): void {
     const chunks: Buffer[] = [];
 
     proxyRes.on('data', (chunk: Buffer) => {

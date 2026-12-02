@@ -1138,7 +1138,9 @@ export class Overlay {
     }
 
     // Settings: duration slider
-    const durationSlider = this.shadowRoot.getElementById('rc-setting-duration') as HTMLInputElement;
+    const durationSlider = this.shadowRoot.getElementById(
+      'rc-setting-duration'
+    ) as HTMLInputElement;
     const durationValue = this.shadowRoot.getElementById('rc-duration-value');
     if (durationSlider && durationValue) {
       durationSlider.addEventListener('input', () => {
@@ -1222,18 +1224,26 @@ export class Overlay {
     this.documentListeners ??= new AbortController();
     const { signal } = this.documentListeners;
 
-    document.addEventListener('mousemove', (e) => {
-      if (!isDragging) return;
-      const dx = e.clientX - startX;
-      const dy = e.clientY - startY;
-      element.style.left = `${initialX + dx}px`;
-      element.style.top = `${initialY + dy}px`;
-      element.style.right = 'auto';
-    }, { signal });
+    document.addEventListener(
+      'mousemove',
+      (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        element.style.left = `${initialX + dx}px`;
+        element.style.top = `${initialY + dy}px`;
+        element.style.right = 'auto';
+      },
+      { signal }
+    );
 
-    document.addEventListener('mouseup', () => {
-      isDragging = false;
-    }, { signal });
+    document.addEventListener(
+      'mouseup',
+      () => {
+        isDragging = false;
+      },
+      { signal }
+    );
   }
 
   /** Maximum number of highlights to show at once */
@@ -1268,8 +1278,10 @@ export class Overlay {
     if (rect.width === 0 || rect.height === 0) return;
 
     // Limit total highlights to prevent flooding
-    if (this.trackedComponents.size >= Overlay.MAX_HIGHLIGHTS &&
-        !this.trackedComponents.has(render.componentName)) {
+    if (
+      this.trackedComponents.size >= Overlay.MAX_HIGHLIGHTS &&
+      !this.trackedComponents.has(render.componentName)
+    ) {
       // Remove oldest highlight
       const oldest = this.getOldestTrackedComponent();
       if (oldest) {
@@ -1561,8 +1573,9 @@ export class Overlay {
     const list = this.shadowRoot.getElementById('rc-component-list');
     if (!list) return;
 
-    const components = Array.from(this.trackedComponents.entries())
-      .sort((a, b) => b[1].count - a[1].count);
+    const components = Array.from(this.trackedComponents.entries()).sort(
+      (a, b) => b[1].count - a[1].count
+    );
 
     if (components.length === 0) {
       list.innerHTML = `
@@ -1574,15 +1587,19 @@ export class Overlay {
       return;
     }
 
-    list.innerHTML = components.map(([name, tracked]) => {
-      const color = SEVERITY_COLORS[tracked.severity];
-      const avgTime = tracked.renderTimes.length > 0
-        ? (tracked.renderTimes.reduce((a, b) => a + b, 0) / tracked.renderTimes.length).toFixed(1)
-        : '0';
-      const timeSince = Math.floor((Date.now() - tracked.lastRender) / 1000);
-      const timeStr = timeSince < 60 ? `${timeSince}s ago` : `${Math.floor(timeSince / 60)}m ago`;
+    list.innerHTML = components
+      .map(([name, tracked]) => {
+        const color = SEVERITY_COLORS[tracked.severity];
+        const avgTime =
+          tracked.renderTimes.length > 0
+            ? (tracked.renderTimes.reduce((a, b) => a + b, 0) / tracked.renderTimes.length).toFixed(
+                1
+              )
+            : '0';
+        const timeSince = Math.floor((Date.now() - tracked.lastRender) / 1000);
+        const timeStr = timeSince < 60 ? `${timeSince}s ago` : `${Math.floor(timeSince / 60)}m ago`;
 
-      return `
+        return `
         <div class="component-item">
           <div class="component-severity" style="background: ${color}"></div>
           <div class="component-info">
@@ -1592,7 +1609,8 @@ export class Overlay {
           <div class="component-count" style="color: ${color}">${tracked.count}</div>
         </div>
       `;
-    }).join('');
+      })
+      .join('');
   }
 
   /**
@@ -1614,9 +1632,13 @@ export class Overlay {
       return;
     }
 
-    list.innerHTML = this.renderChains.slice(0, 10).map((chain) => {
-      const flow = chain.chain.map((c) => `<span class="chain-node">${escapeOverlayHtml(c)}</span>`).join('<span class="chain-arrow">→</span>');
-      return `
+    list.innerHTML = this.renderChains
+      .slice(0, 10)
+      .map((chain) => {
+        const flow = chain.chain
+          .map((c) => `<span class="chain-node">${escapeOverlayHtml(c)}</span>`)
+          .join('<span class="chain-arrow">→</span>');
+        return `
         <div class="chain-item">
           <div class="chain-header">
             <span class="chain-trigger">${escapeOverlayHtml(chain.trigger)}</span>
@@ -1625,7 +1647,8 @@ export class Overlay {
           <div class="chain-flow">${flow}</div>
         </div>
       `;
-    }).join('');
+      })
+      .join('');
   }
 
   /**

@@ -503,8 +503,8 @@ export interface FiberNode {
  */
 export type FiberType =
   | string
-  | ((...args: never[]) => unknown) & { name?: string; displayName?: string }
-  | (abstract new (...args: never[]) => unknown) & { name?: string; displayName?: string }
+  | (((...args: never[]) => unknown) & { name?: string; displayName?: string })
+  | ((abstract new (...args: never[]) => unknown) & { name?: string; displayName?: string })
   | {
       name?: string;
       displayName?: string;

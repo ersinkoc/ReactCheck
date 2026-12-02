@@ -1,17 +1,17 @@
-import type { CartItem } from '../App'
+import type { CartItem } from '../App';
 
 interface CartProps {
-  items: CartItem[]
-  onRemove: (productId: number) => void
+  items: CartItem[];
+  onRemove: (productId: number) => void;
 }
 
 /**
  * Cart component - BUG: Not memoized, re-renders when counter or search changes
  */
 export function Cart({ items, onRemove }: CartProps) {
-  console.log('[Cart] Rendering')
+  console.log('[Cart] Rendering');
 
-  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
   return (
     <div className="cart">
@@ -36,5 +36,5 @@ export function Cart({ items, onRemove }: CartProps) {
         </>
       )}
     </div>
-  )
+  );
 }

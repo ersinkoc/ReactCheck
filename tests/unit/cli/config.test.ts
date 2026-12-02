@@ -81,9 +81,11 @@ describe('CLI Configuration', () => {
 
     it('should load explicit config path', async () => {
       vi.mocked(fs.exists).mockResolvedValue(true);
-      vi.mocked(fs.readTextFile).mockResolvedValue(JSON.stringify({
-        thresholds: { critical: 100 },
-      }));
+      vi.mocked(fs.readTextFile).mockResolvedValue(
+        JSON.stringify({
+          thresholds: { critical: 100 },
+        })
+      );
 
       const result = await loadConfig('./custom.config.json');
       expect(result.fromFile).toBe(true);
@@ -106,9 +108,11 @@ describe('CLI Configuration', () => {
         }
         return null;
       });
-      vi.mocked(fs.readTextFile).mockResolvedValue(JSON.stringify({
-        thresholds: { warning: 30 },
-      }));
+      vi.mocked(fs.readTextFile).mockResolvedValue(
+        JSON.stringify({
+          thresholds: { warning: 30 },
+        })
+      );
 
       const result = await loadConfig();
       expect(result.fromFile).toBe(true);
@@ -117,9 +121,11 @@ describe('CLI Configuration', () => {
 
     it('should handle JSON config files', async () => {
       vi.mocked(fs.findUp).mockResolvedValue('/project/.reactcheckrc');
-      vi.mocked(fs.readTextFile).mockResolvedValue(JSON.stringify({
-        thresholds: { fps: 45 },
-      }));
+      vi.mocked(fs.readTextFile).mockResolvedValue(
+        JSON.stringify({
+          thresholds: { fps: 45 },
+        })
+      );
 
       const result = await loadConfig();
       expect(result.config.thresholds.fps).toBe(45);
@@ -182,10 +188,12 @@ describe('CLI Configuration', () => {
 
     it('should handle missing extends file gracefully', async () => {
       vi.mocked(fs.findUp).mockResolvedValue('/project/reactcheck.config.json');
-      vi.mocked(fs.readTextFile).mockResolvedValue(JSON.stringify({
-        extends: './missing-base.json',
-        thresholds: { critical: 100 },
-      }));
+      vi.mocked(fs.readTextFile).mockResolvedValue(
+        JSON.stringify({
+          extends: './missing-base.json',
+          thresholds: { critical: 100 },
+        })
+      );
       vi.mocked(fs.exists).mockResolvedValue(false);
 
       const result = await loadConfig();
@@ -210,12 +218,14 @@ describe('CLI Configuration', () => {
 
     it('should merge configs correctly', async () => {
       vi.mocked(fs.findUp).mockResolvedValue('/project/reactcheck.config.json');
-      vi.mocked(fs.readTextFile).mockResolvedValue(JSON.stringify({
-        include: ['src/**'],
-        thresholds: { critical: 100 },
-        report: { formats: ['md'] },
-        rules: { 'custom-rule': 'warn' },
-      }));
+      vi.mocked(fs.readTextFile).mockResolvedValue(
+        JSON.stringify({
+          include: ['src/**'],
+          thresholds: { critical: 100 },
+          report: { formats: ['md'] },
+          rules: { 'custom-rule': 'warn' },
+        })
+      );
 
       const result = await loadConfig();
       expect(result.config.include).toEqual(['src/**']);
@@ -332,9 +342,9 @@ describe('CLI Configuration', () => {
     it('should accept valid rule levels', () => {
       const config: ReactCheckConfig = {
         rules: {
-          'rule1': 'off',
-          'rule2': 'warn',
-          'rule3': 'error',
+          rule1: 'off',
+          rule2: 'warn',
+          rule3: 'error',
         },
       };
       expect(validateConfig(config)).toEqual([]);
@@ -495,9 +505,11 @@ describe('CLI Configuration', () => {
 
     it('should handle unknown file extension as JSON', async () => {
       vi.mocked(fs.findUp).mockResolvedValue('/project/reactcheck.config.yaml');
-      vi.mocked(fs.readTextFile).mockResolvedValue(JSON.stringify({
-        thresholds: { critical: 75 },
-      }));
+      vi.mocked(fs.readTextFile).mockResolvedValue(
+        JSON.stringify({
+          thresholds: { critical: 75 },
+        })
+      );
 
       const result = await loadConfig();
       // Should try to parse as JSON
@@ -506,9 +518,11 @@ describe('CLI Configuration', () => {
 
     it('should handle .reactcheckrc file', async () => {
       vi.mocked(fs.findUp).mockResolvedValue('/project/.reactcheckrc');
-      vi.mocked(fs.readTextFile).mockResolvedValue(JSON.stringify({
-        thresholds: { fps: 60 },
-      }));
+      vi.mocked(fs.readTextFile).mockResolvedValue(
+        JSON.stringify({
+          thresholds: { fps: 60 },
+        })
+      );
 
       const result = await loadConfig();
       expect(result.config.thresholds.fps).toBe(60);

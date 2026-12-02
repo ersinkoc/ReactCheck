@@ -151,13 +151,7 @@ export function drawBox(
   height: number,
   options: BoxOptions = {}
 ): void {
-  const {
-    style = 'single',
-    title,
-    titleAlign = 'left',
-    borderColor,
-    bgColor,
-  } = options;
+  const { style = 'single', title, titleAlign = 'left', borderColor, bgColor } = options;
 
   const chars = getBoxCharSet(style);
   const fg = borderColor;

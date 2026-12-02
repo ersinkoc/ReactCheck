@@ -457,7 +457,7 @@ describe('Framework Detection', () => {
       vi.mocked(fs.findUp).mockResolvedValue('/path/package.json');
       vi.mocked(fs.exists).mockResolvedValue(true);
       vi.mocked(fs.readJsonFile).mockResolvedValue({
-        dependencies: { next: '14.1.0' },  // No caret, just version
+        dependencies: { next: '14.1.0' }, // No caret, just version
       });
 
       const result = await detectFramework();
@@ -511,9 +511,12 @@ describe('Framework Detection', () => {
 
     it('reports Vite SSR when the vite config has an ssr option', async () => {
       vi.mocked(fs.findUp).mockResolvedValue('/path/package.json');
-      vi.mocked(fs.exists).mockImplementation(async (path: string) =>
-        path === '/path/package.json' || path === '/path/vite.config.mjs');
-      vi.mocked(fs.readTextFile).mockResolvedValue("export default { ssr: { noExternal: ['x'] } };\n");
+      vi.mocked(fs.exists).mockImplementation(
+        async (path: string) => path === '/path/package.json' || path === '/path/vite.config.mjs'
+      );
+      vi.mocked(fs.readTextFile).mockResolvedValue(
+        "export default { ssr: { noExternal: ['x'] } };\n"
+      );
       vi.mocked(fs.readJsonFile).mockResolvedValue({ devDependencies: { vite: '^5.0.0' } });
 
       const result = await detectFramework();
@@ -522,23 +525,28 @@ describe('Framework Detection', () => {
 
     it('reports Vite SSR for a `vite build --ssr` script or an entry-server module', async () => {
       vi.mocked(fs.findUp).mockResolvedValue('/path/package.json');
-      vi.mocked(fs.exists).mockImplementation(async (path: string) => path === '/path/package.json');
+      vi.mocked(fs.exists).mockImplementation(
+        async (path: string) => path === '/path/package.json'
+      );
       vi.mocked(fs.readJsonFile).mockResolvedValue({
         devDependencies: { vite: '^5.0.0' },
         scripts: { 'build:server': 'vite build --ssr src/entry-server.tsx --outDir dist/server' },
       });
       expect((await detectFramework())?.features).toContain('ssr');
 
-      vi.mocked(fs.exists).mockImplementation(async (path: string) =>
-        path === '/path/package.json' || path === '/path/src/entry-server.tsx');
+      vi.mocked(fs.exists).mockImplementation(
+        async (path: string) =>
+          path === '/path/package.json' || path === '/path/src/entry-server.tsx'
+      );
       vi.mocked(fs.readJsonFile).mockResolvedValue({ devDependencies: { vite: '^5.0.0' } });
       expect((await detectFramework())?.features).toContain('ssr');
     });
 
     it('ignores an unreadable vite config', async () => {
       vi.mocked(fs.findUp).mockResolvedValue('/path/package.json');
-      vi.mocked(fs.exists).mockImplementation(async (path: string) =>
-        path === '/path/package.json' || path === '/path/vite.config.js');
+      vi.mocked(fs.exists).mockImplementation(
+        async (path: string) => path === '/path/package.json' || path === '/path/vite.config.js'
+      );
       vi.mocked(fs.readTextFile).mockRejectedValue(new Error('EACCES'));
       vi.mocked(fs.readJsonFile).mockResolvedValue({ devDependencies: { vite: '^5.0.0' } });
       expect((await detectFramework())?.features).not.toContain('ssr');
@@ -641,7 +649,9 @@ describe('Framework Detection', () => {
       vi.mocked(fs.readJsonFile).mockResolvedValue({
         dependencies: { next: '^9.5.0' },
       });
-      vi.mocked(fs.exists).mockImplementation(async (path: string) => path === '/path/package.json');
+      vi.mocked(fs.exists).mockImplementation(
+        async (path: string) => path === '/path/package.json'
+      );
 
       const result = await detectFramework();
       expect(result?.features).not.toContain('rsc');
@@ -649,8 +659,9 @@ describe('Framework Detection', () => {
 
     it('should detect middleware.js when middleware.ts is absent (regression: Promise || Promise)', async () => {
       vi.mocked(fs.findUp).mockResolvedValue('/path/package.json');
-      vi.mocked(fs.exists).mockImplementation(async (path: string) =>
-        path === '/path/package.json' || path === '/path/middleware.js');
+      vi.mocked(fs.exists).mockImplementation(
+        async (path: string) => path === '/path/package.json' || path === '/path/middleware.js'
+      );
       vi.mocked(fs.readJsonFile).mockResolvedValue({
         dependencies: { next: '14.0.0' },
       });

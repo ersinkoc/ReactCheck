@@ -2,7 +2,12 @@
  * Scan option merging, report format lists and puppeteer auto-install policy
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { parseScanOptions, mergeScanOptions, canAutoInstall, installPuppeteer } from '../../../../src/cli/commands/scan.js';
+import {
+  parseScanOptions,
+  mergeScanOptions,
+  canAutoInstall,
+  installPuppeteer,
+} from '../../../../src/cli/commands/scan.js';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -29,7 +34,16 @@ describe('mergeScanOptions (regression: config file values were always overridde
   });
 
   it('lets explicit flags win over the config file', () => {
-    const args = parseArgs(['localhost:3000', '--threshold-critical', '9', '--threshold-warning=3', '--output', 'out', '--format', 'json']);
+    const args = parseArgs([
+      'localhost:3000',
+      '--threshold-critical',
+      '9',
+      '--threshold-warning=3',
+      '--output',
+      'out',
+      '--format',
+      'json',
+    ]);
     const merged = mergeScanOptions(parseScanOptions(args), fileConfig(), args.provided);
     expect(merged.thresholdCritical).toBe(9);
     expect(merged.thresholdWarning).toBe(3);
@@ -56,8 +70,14 @@ describe('report format lists', () => {
   });
 
   it('expands "all" and rejects unknown formats', () => {
-    expect(parseScanOptions(parseArgs(['x.dev', '--format=all'])).formats).toEqual(['html', 'json', 'md']);
-    expect(validateArgs(parseArgs(['x.dev', '--format', 'html,pdf'])).join()).toContain('Invalid format');
+    expect(parseScanOptions(parseArgs(['x.dev', '--format=all'])).formats).toEqual([
+      'html',
+      'json',
+      'md',
+    ]);
+    expect(validateArgs(parseArgs(['x.dev', '--format', 'html,pdf'])).join()).toContain(
+      'Invalid format'
+    );
   });
 
   it('does not enable reports unless asked', () => {
@@ -67,15 +87,21 @@ describe('report format lists', () => {
 
   it('parses fractional durations in seconds', () => {
     expect(parseScanOptions(parseArgs(['x.dev', '-d', '1.5'])).duration).toBe(1.5);
-    expect(validateArgs(parseArgs(['x.dev', '-d', '0']))).toContain('Invalid value for --duration: 0. Must be a positive number of seconds');
+    expect(validateArgs(parseArgs(['x.dev', '-d', '0']))).toContain(
+      'Invalid value for --duration: 0. Must be a positive number of seconds'
+    );
     expect(validateArgs(parseArgs(['x.dev', '-d', 'soon'])).join()).toContain('--duration');
   });
 });
 
 describe('validateArgs for CI usage', () => {
   it('rejects unknown and value-less options instead of hanging', () => {
-    expect(validateArgs(parseArgs(['x.dev', '--duraton', '5']))).toContain('Unknown option: --duraton');
-    expect(validateArgs(parseArgs(['x.dev', '--duration']))).toContain('Option --duration requires a value');
+    expect(validateArgs(parseArgs(['x.dev', '--duraton', '5']))).toContain(
+      'Unknown option: --duraton'
+    );
+    expect(validateArgs(parseArgs(['x.dev', '--duration']))).toContain(
+      'Option --duration requires a value'
+    );
     expect(validateArgs(parseArgs(['x.dev', '-sZ']))).toContain('Unknown option: -Z');
   });
 
@@ -91,7 +117,9 @@ describe('validateArgs for CI usage', () => {
     const report = parseArgs(['report', 'r.json', '--format', 'md']);
     expect(report.command).toBe('report');
     expect(validateArgs(report)).toEqual([]);
-    expect(validateArgs(parseArgs(['report']))).toContain('Input JSON report path is required for report command');
+    expect(validateArgs(parseArgs(['report']))).toContain(
+      'Input JSON report path is required for report command'
+    );
   });
 });
 
@@ -120,7 +148,13 @@ describe('installPuppeteer (1.3.1: no restart loop)', () => {
     });
     const isAvailable = vi.fn(async () => availableAfterInstall);
     const lines: string[] = [];
-    return { installDir, run, isAvailable, lines, deps: { installDir, run, isAvailable, print: (l: string) => lines.push(l) } };
+    return {
+      installDir,
+      run,
+      isAvailable,
+      lines,
+      deps: { installDir, run, isAvailable, print: (l: string) => lines.push(l) },
+    };
   };
 
   it('installs once into its own directory and continues in-process when puppeteer loads', async () => {
@@ -154,4 +188,3 @@ describe('installPuppeteer (1.3.1: no restart loop)', () => {
     log.mockRestore();
   });
 });
-

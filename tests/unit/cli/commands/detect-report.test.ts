@@ -18,10 +18,16 @@ let logs: string[];
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'reactcheck-cli-'));
   logs = [];
-  vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) => { logs.push(a.join(' ')); });
-  vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => { logs.push(a.join(' ')); });
+  vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) => {
+    logs.push(a.join(' '));
+  });
+  vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => {
+    logs.push(a.join(' '));
+  });
   vi.spyOn(console, 'warn').mockImplementation(() => {});
-  vi.spyOn(console, 'info').mockImplementation((...a: unknown[]) => { logs.push(a.join(' ')); });
+  vi.spyOn(console, 'info').mockImplementation((...a: unknown[]) => {
+    logs.push(a.join(' '));
+  });
 });
 
 afterEach(async () => {
@@ -31,7 +37,10 @@ afterEach(async () => {
 
 describe('react-check detect', () => {
   it('detects the framework of a project directory', async () => {
-    await writeFile(join(dir, 'package.json'), JSON.stringify({ dependencies: { next: '^14.2.0' } }));
+    await writeFile(
+      join(dir, 'package.json'),
+      JSON.stringify({ dependencies: { next: '^14.2.0' } })
+    );
     await mkdir(join(dir, 'app'));
     expect(await runDetectCommand(parseArgs(['detect', dir, '--json']))).toBe(0);
     const info = JSON.parse(logs.join('\n')) as { name: string; features: string[] };
@@ -40,7 +49,10 @@ describe('react-check detect', () => {
   });
 
   it('prints a readable summary and accepts a package.json path', async () => {
-    await writeFile(join(dir, 'package.json'), JSON.stringify({ devDependencies: { vite: '^5.0.0', '@vitejs/plugin-react': '^4.0.0' } }));
+    await writeFile(
+      join(dir, 'package.json'),
+      JSON.stringify({ devDependencies: { vite: '^5.0.0', '@vitejs/plugin-react': '^4.0.0' } })
+    );
     expect(await runDetectCommand(parseArgs(['detect', join(dir, 'package.json')]))).toBe(0);
     expect(logs.join('\n')).toContain('vite');
   });
@@ -51,7 +63,10 @@ describe('react-check detect', () => {
   });
 
   it('prints features and the version when known', async () => {
-    await writeFile(join(dir, 'package.json'), JSON.stringify({ dependencies: { next: '14.1.0' } }));
+    await writeFile(
+      join(dir, 'package.json'),
+      JSON.stringify({ dependencies: { next: '14.1.0' } })
+    );
     expect(await runDetectCommand(parseArgs(['detect', dir]))).toBe(0);
     expect(logs.join('\n')).toContain('next 14.1.0');
     expect(logs.join('\n')).toContain('rsc');
@@ -66,12 +81,38 @@ describe('react-check report', () => {
   const report: SessionReport = {
     version: '1.3.0',
     generated: '2026-11-30T00:00:00.000Z',
-    session: { url: 'http://localhost:3000', duration: 1000, timestamp: '2026-11-30T00:00:00.000Z', id: 'scan_1' },
-    summary: { totalComponents: 1, totalRenders: 3, criticalIssues: 0, warnings: 0, healthy: 1, avgFps: 60, minFps: 60, unnecessaryRenders: 0 },
-    components: [{
-      name: 'App', renders: 3, expectedRenders: 1, avgRenderTime: 1, maxRenderTime: 1, minRenderTime: 1,
-      totalRenderTime: 3, unnecessary: 0, severity: 'healthy', chain: [], fixes: [], parent: null,
-    }],
+    session: {
+      url: 'http://localhost:3000',
+      duration: 1000,
+      timestamp: '2026-11-30T00:00:00.000Z',
+      id: 'scan_1',
+    },
+    summary: {
+      totalComponents: 1,
+      totalRenders: 3,
+      criticalIssues: 0,
+      warnings: 0,
+      healthy: 1,
+      avgFps: 60,
+      minFps: 60,
+      unnecessaryRenders: 0,
+    },
+    components: [
+      {
+        name: 'App',
+        renders: 3,
+        expectedRenders: 1,
+        avgRenderTime: 1,
+        maxRenderTime: 1,
+        minRenderTime: 1,
+        totalRenderTime: 3,
+        unnecessary: 0,
+        severity: 'healthy',
+        chain: [],
+        fixes: [],
+        parent: null,
+      },
+    ],
     chains: [],
     timeline: [],
     framework: null,
@@ -82,7 +123,9 @@ describe('react-check report', () => {
     const input = join(dir, 'scan.json');
     await writeFile(input, generateJSONReport(report));
     const out = join(dir, 'out');
-    expect(await runReportCommand(parseArgs(['report', input, '--format', 'html,md', '--output', out]))).toBe(0);
+    expect(
+      await runReportCommand(parseArgs(['report', input, '--format', 'html,md', '--output', out]))
+    ).toBe(0);
     expect((await readdir(out)).sort()).toEqual(['scan.html', 'scan.md']);
     expect(await readFile(join(out, 'scan.md'), 'utf8')).toContain('App');
   });
@@ -102,7 +145,11 @@ describe('react-check report', () => {
     } finally {
       process.chdir(cwd);
     }
-    expect((await readdir(join(dir, 'reactcheck-reports'))).sort()).toEqual(['minimal.html', 'minimal.json', 'minimal.md']);
+    expect((await readdir(join(dir, 'reactcheck-reports'))).sort()).toEqual([
+      'minimal.html',
+      'minimal.json',
+      'minimal.md',
+    ]);
   });
 
   it('rejects missing, invalid JSON and non-report files with exit code 2', async () => {

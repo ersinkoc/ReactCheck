@@ -150,7 +150,9 @@ export class ChainAnalyzer extends EventEmitter<ChainEvents> {
    */
   private isContextTriggered(render: RenderInfo): boolean {
     // If neither props nor state changed, likely context-triggered
-    return !render.changedProps?.length && !render.changedState?.length && render.phase === 'update';
+    return (
+      !render.changedProps?.length && !render.changedState?.length && render.phase === 'update'
+    );
   }
 
   /**
@@ -244,7 +246,11 @@ export class ChainAnalyzer extends EventEmitter<ChainEvents> {
    * @param visited - Already visited components
    * @returns Chain of component names
    */
-  private traceChain(startComponent: string, renders: TrackedRender[], visited: Set<string>): string[] {
+  private traceChain(
+    startComponent: string,
+    renders: TrackedRender[],
+    visited: Set<string>
+  ): string[] {
     const chain: string[] = [];
     const queue: string[] = [startComponent];
 
@@ -265,7 +271,11 @@ export class ChainAnalyzer extends EventEmitter<ChainEvents> {
 
       // Find children in chain
       for (const [child, p] of this.parentMap) {
-        if (p === current && renders.some((r) => r.componentName === child) && !visited.has(child)) {
+        if (
+          p === current &&
+          renders.some((r) => r.componentName === child) &&
+          !visited.has(child)
+        ) {
           queue.push(child);
         }
       }

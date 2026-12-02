@@ -43,10 +43,22 @@ interface PackageJson {
 }
 
 /** Vite config file names checked for SSR settings */
-const VITE_CONFIG_FILES = ['vite.config.ts', 'vite.config.js', 'vite.config.mts', 'vite.config.mjs', 'vite.config.cts', 'vite.config.cjs'];
+const VITE_CONFIG_FILES = [
+  'vite.config.ts',
+  'vite.config.js',
+  'vite.config.mts',
+  'vite.config.mjs',
+  'vite.config.cts',
+  'vite.config.cjs',
+];
 
 /** Conventional server entry files of Vite SSR setups */
-const VITE_SSR_ENTRIES = ['entry-server.tsx', 'entry-server.ts', 'entry-server.jsx', 'entry-server.js'];
+const VITE_SSR_ENTRIES = [
+  'entry-server.tsx',
+  'entry-server.ts',
+  'entry-server.jsx',
+  'entry-server.js',
+];
 
 /**
  * Detect server-side rendering in a Vite project. A vite.config file alone is
@@ -103,7 +115,8 @@ const FRAMEWORK_DETECTORS: FrameworkDetector[] = [
       },
       {
         name: 'middleware',
-        detect: async (_, dir) => (await exists(joinPath(dir, 'middleware.ts'))) ||
+        detect: async (_, dir) =>
+          (await exists(joinPath(dir, 'middleware.ts'))) ||
           (await exists(joinPath(dir, 'middleware.js'))),
       },
     ],
@@ -123,13 +136,13 @@ const FRAMEWORK_DETECTORS: FrameworkDetector[] = [
     features: [
       {
         name: 'v2-routes',
-        detect: async (_, dir) =>
-          exists(joinPath(dir, 'app', 'routes')),
+        detect: async (_, dir) => exists(joinPath(dir, 'app', 'routes')),
       },
       {
         name: 'defer',
         deps: ['@remix-run/react'],
-        detect: (pkg) => Promise.resolve(getMajorVersion(pkg.dependencies?.['@remix-run/react']) >= 1),
+        detect: (pkg) =>
+          Promise.resolve(getMajorVersion(pkg.dependencies?.['@remix-run/react']) >= 1),
       },
     ],
     tips: [
@@ -293,7 +306,8 @@ async function matchFramework(
   };
 
   // Check if any dependency matches
-  const mainDep = detector.dependencies.find((dep) => dep in allDeps) ??
+  const mainDep =
+    detector.dependencies.find((dep) => dep in allDeps) ??
     detector.devDependencies?.find((dep) => dep in (packageJson.devDependencies ?? {}));
 
   if (!mainDep) {
@@ -404,7 +418,9 @@ export function detectFrameworkFromWindow(): FrameworkInfo | null {
 
   // Check for Next.js
   if (win['__NEXT_DATA__'] !== undefined) {
-    const doc = (win['document'] as Document | undefined) ?? (typeof document !== 'undefined' ? document : null);
+    const doc =
+      (win['document'] as Document | undefined) ??
+      (typeof document !== 'undefined' ? document : null);
     const isAppRouter = doc?.querySelector('[data-nextjs-scroll-focus-boundary]') !== null;
 
     return {

@@ -136,7 +136,9 @@ export class Scanner extends EventEmitter<ScannerEvents> {
     // Initialize sub-modules
     this.stats = new StatsCollector(thresholds);
     this.chainAnalyzer = new ChainAnalyzer();
-    this.fixSuggester = new FixSuggester(options.rules ? { rules: toRuleLevels(options.rules) } : {});
+    this.fixSuggester = new FixSuggester(
+      options.rules ? { rules: toRuleLevels(options.rules) } : {}
+    );
 
     // Wire up event forwarding
     this.setupEventForwarding();
@@ -234,7 +236,9 @@ export class Scanner extends EventEmitter<ScannerEvents> {
     if (!this.running) return;
     if (!this.isComponentIncluded(render.componentName)) return;
 
-    const parentName = parent ?? (typeof render.parent === 'string' && render.parent !== '' ? render.parent : undefined);
+    const parentName =
+      parent ??
+      (typeof render.parent === 'string' && render.parent !== '' ? render.parent : undefined);
 
     // Add to batch
     this.renderBatch.push(render);

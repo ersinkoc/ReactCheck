@@ -1,10 +1,10 @@
-import { useState, useCallback } from 'react'
-import { ProductList } from './components/ProductList'
-import { SearchInput } from './components/SearchInput'
-import { Header } from './components/Header'
-import { Cart } from './components/Cart'
-import { Footer } from './components/Footer'
-import './App.css'
+import { useState, useCallback } from 'react';
+import { ProductList } from './components/ProductList';
+import { SearchInput } from './components/SearchInput';
+import { Header } from './components/Header';
+import { Cart } from './components/Cart';
+import { Footer } from './components/Footer';
+import './App.css';
 
 // Sample products
 const products = [
@@ -18,53 +18,51 @@ const products = [
   { id: 8, name: 'Sneakers', price: 89, category: 'Clothing' },
   { id: 9, name: 'Book', price: 19, category: 'Books' },
   { id: 10, name: 'Notebook', price: 9, category: 'Books' },
-]
+];
 
 export interface Product {
-  id: number
-  name: string
-  price: number
-  category: string
+  id: number;
+  name: string;
+  price: number;
+  category: string;
 }
 
 export interface CartItem extends Product {
-  quantity: number
+  quantity: number;
 }
 
 function App() {
-  const [searchTerm, setSearchTerm] = useState('')
-  const [cart, setCart] = useState<CartItem[]>([])
-  const [counter, setCounter] = useState(0)
+  const [searchTerm, setSearchTerm] = useState('');
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [counter, setCounter] = useState(0);
 
   // BUG: This filter runs on every render, even when counter changes
-  const filteredProducts = products.filter(p =>
+  const filteredProducts = products.filter((p) =>
     p.name.toLowerCase().includes(searchTerm.toLowerCase())
-  )
+  );
 
   // BUG: New function reference on every render - causes child re-renders
   const handleAddToCart = (product: Product) => {
-    setCart(prev => {
-      const existing = prev.find(item => item.id === product.id)
+    setCart((prev) => {
+      const existing = prev.find((item) => item.id === product.id);
       if (existing) {
-        return prev.map(item =>
-          item.id === product.id
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
-        )
+        return prev.map((item) =>
+          item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
+        );
       }
-      return [...prev, { ...product, quantity: 1 }]
-    })
-  }
+      return [...prev, { ...product, quantity: 1 }];
+    });
+  };
 
   // BUG: New function reference on every render
   const handleRemoveFromCart = (productId: number) => {
-    setCart(prev => prev.filter(item => item.id !== productId))
-  }
+    setCart((prev) => prev.filter((item) => item.id !== productId));
+  };
 
   // Properly memoized callback for comparison
   const handleSearchChange = useCallback((value: string) => {
-    setSearchTerm(value)
-  }, [])
+    setSearchTerm(value);
+  }, []);
 
   return (
     <div className="app">
@@ -76,36 +74,27 @@ function App() {
           {/* Counter to trigger unnecessary re-renders */}
           <div className="counter">
             <span>Counter: {counter}</span>
-            <button onClick={() => setCounter(c => c + 1)}>
+            <button onClick={() => setCounter((c) => c + 1)}>
               Increment (triggers re-renders)
             </button>
           </div>
 
-          <SearchInput
-            value={searchTerm}
-            onChange={handleSearchChange}
-          />
+          <SearchInput value={searchTerm} onChange={handleSearchChange} />
         </div>
 
         <div className="content">
           {/* BUG: ProductList re-renders when counter changes */}
-          <ProductList
-            products={filteredProducts}
-            onAddToCart={handleAddToCart}
-          />
+          <ProductList products={filteredProducts} onAddToCart={handleAddToCart} />
 
           {/* BUG: Cart re-renders when counter or search changes */}
-          <Cart
-            items={cart}
-            onRemove={handleRemoveFromCart}
-          />
+          <Cart items={cart} onRemove={handleRemoveFromCart} />
         </div>
       </main>
 
       {/* BUG: Footer re-renders on every state change */}
       <Footer />
     </div>
-  )
+  );
 }
 
-export default App
+export default App;

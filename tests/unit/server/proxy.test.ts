@@ -7,16 +7,23 @@ import type { AddressInfo } from 'node:net';
 import { ProxyServer, injectScriptTag, SCANNER_SCRIPT_PATH } from '../../../src/server/proxy.js';
 
 function listen(server: Server): Promise<number> {
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve((server.address() as AddressInfo).port)));
+  return new Promise((resolve) =>
+    server.listen(0, '127.0.0.1', () => resolve((server.address() as AddressInfo).port))
+  );
 }
 
 /** Raw HTTP GET so that invalid framing is visible (fetch would just throw) */
-function get(port: number, path: string): Promise<{ status: number; headers: Record<string, unknown>; body: string }> {
+function get(
+  port: number,
+  path: string
+): Promise<{ status: number; headers: Record<string, unknown>; body: string }> {
   return new Promise((resolve, reject) => {
     const req = request({ host: '127.0.0.1', port, path }, (res) => {
       let body = '';
       res.setEncoding('utf8');
-      res.on('data', (c: string) => { body += c; });
+      res.on('data', (c: string) => {
+        body += c;
+      });
       res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body }));
     });
     req.on('error', reject);
@@ -28,13 +35,15 @@ describe('injectScriptTag', () => {
   const tag = `<script src="${SCANNER_SCRIPT_PATH}"></script>`;
 
   it('inserts at the start of <head> so it runs before the app scripts', () => {
-    expect(injectScriptTag('<html><head lang="x"><script src="/app.js"></script></head></html>'))
-      .toBe(`<html><head lang="x">${tag}<script src="/app.js"></script></head></html>`);
+    expect(
+      injectScriptTag('<html><head lang="x"><script src="/app.js"></script></head></html>')
+    ).toBe(`<html><head lang="x">${tag}<script src="/app.js"></script></head></html>`);
   });
 
   it('does not confuse <header> with <head>', () => {
-    expect(injectScriptTag('<html><body><header>x</header></body></html>'))
-      .toBe(`<html>${tag}<body><header>x</header></body></html>`);
+    expect(injectScriptTag('<html><body><header>x</header></body></html>')).toBe(
+      `<html>${tag}<body><header>x</header></body></html>`
+    );
   });
 
   it('handles documents without html/head and keeps the doctype first', () => {
@@ -98,7 +107,9 @@ describe('ProxyServer', () => {
   });
 
   it('loads the bundled browser script when none is given (regression: served a stub comment)', async () => {
-    upstream = createServer((_req, res) => { res.end('ok'); });
+    upstream = createServer((_req, res) => {
+      res.end('ok');
+    });
     const upstreamPort = await listen(upstream);
     proxy = new ProxyServer({ target: `http://127.0.0.1:${upstreamPort}`, port: 0, wsPort: 4567 });
     await proxy.start();

@@ -9,7 +9,13 @@
  * @packageDocumentation
  */
 
-import type { BrowserMessage, CLIMessage, FiberNode, ScannerConfig, WindowWithReactDevTools } from '../types.js';
+import type {
+  BrowserMessage,
+  CLIMessage,
+  FiberNode,
+  ScannerConfig,
+  WindowWithReactDevTools,
+} from '../types.js';
 import { BrowserScanner } from './scanner.js';
 import { Overlay } from './overlay.js';
 
@@ -73,17 +79,20 @@ export class ReactCheckInjector {
    * @param win - Window object (defaults to the global window)
    */
   constructor(win?: WindowWithReactDevTools) {
-    this.win = win ?? (window);
+    this.win = win ?? window;
 
     // Get WebSocket port from global
     this.wsPort = this.win.__REACTCHECK_PORT__ ?? 3099;
 
     // Create scanner and overlay
-    this.scanner = new BrowserScanner({
-      trackUnnecessary: true,
-      highlightRenders: true,
-      animationSpeed: 'fast',
-    }, this.win);
+    this.scanner = new BrowserScanner(
+      {
+        trackUnnecessary: true,
+        highlightRenders: true,
+        animationSpeed: 'fast',
+      },
+      this.win
+    );
 
     this.overlay = new Overlay({
       enabled: true,
@@ -148,7 +157,10 @@ export class ReactCheckInjector {
     this.scanner.on('render', ({ render, element }) => {
       // React usually loads after this script; report its version once known
       // (before the socket opens, onopen reports the version instead)
-      if (this.reportedReactVersion.startsWith('unknown') && this.ws?.readyState === WebSocket.OPEN) {
+      if (
+        this.reportedReactVersion.startsWith('unknown') &&
+        this.ws?.readyState === WebSocket.OPEN
+      ) {
         const version = this.scanner.getReactVersion();
         if (!version.startsWith('unknown')) {
           this.sendReady();
@@ -183,7 +195,8 @@ export class ReactCheckInjector {
    * Measure frames per second with requestAnimationFrame and report it
    */
   private startFpsMeasurement(): void {
-    const raf = (this.win as { requestAnimationFrame?: Window['requestAnimationFrame'] }).requestAnimationFrame;
+    const raf = (this.win as { requestAnimationFrame?: Window['requestAnimationFrame'] })
+      .requestAnimationFrame;
     if (typeof raf !== 'function') return;
 
     let frames = 0;
@@ -247,13 +260,11 @@ export class ReactCheckInjector {
           const message = JSON.parse(event.data as string) as CLIMessage;
           this.handleMessage(message);
         } catch (error) {
-           
           console.warn('[ReactCheck] Invalid message:', error);
         }
       };
 
       ws.onerror = (error) => {
-         
         console.warn('[ReactCheck] WebSocket error:', error);
       };
 
@@ -263,7 +274,6 @@ export class ReactCheckInjector {
         this.scheduleReconnect();
       };
     } catch (error) {
-       
       console.warn('[ReactCheck] Failed to connect:', error);
       this.scheduleReconnect();
     }
@@ -380,7 +390,9 @@ export class ReactCheckInjector {
 
     const thresholds = config.thresholds;
     if (thresholds && Number.isFinite(thresholds.warning) && Number.isFinite(thresholds.critical)) {
-      this.overlay.configure({ thresholds: { warning: thresholds.warning, critical: thresholds.critical } });
+      this.overlay.configure({
+        thresholds: { warning: thresholds.warning, critical: thresholds.critical },
+      });
     }
   }
 
@@ -447,7 +459,8 @@ export class ReactCheckInjector {
     }
 
     if (this.rafHandle !== null) {
-      const caf = (this.win as { cancelAnimationFrame?: Window['cancelAnimationFrame'] }).cancelAnimationFrame;
+      const caf = (this.win as { cancelAnimationFrame?: Window['cancelAnimationFrame'] })
+        .cancelAnimationFrame;
       if (typeof caf === 'function') {
         caf.call(this.win, this.rafHandle);
       }
@@ -485,10 +498,12 @@ export class ReactCheckInjector {
  */
 export function installReactCheck(win: WindowWithReactDevTools): ReactCheckInjector | null {
   const currentUrl = win.location.href;
-  if (currentUrl === 'about:blank' ||
-      currentUrl.startsWith('chrome://') ||
-      currentUrl.startsWith('chrome-extension://') ||
-      currentUrl.startsWith('devtools://')) {
+  if (
+    currentUrl === 'about:blank' ||
+    currentUrl.startsWith('chrome://') ||
+    currentUrl.startsWith('chrome-extension://') ||
+    currentUrl.startsWith('devtools://')
+  ) {
     return null;
   }
 
@@ -539,9 +554,13 @@ export function installReactCheck(win: WindowWithReactDevTools): ReactCheckInjec
   // Initialize after DOM is ready (for overlay and WebSocket)
   const doc = win.document;
   if (doc.readyState === 'loading') {
-    doc.addEventListener('DOMContentLoaded', () => {
-      injector.init();
-    }, { once: true });
+    doc.addEventListener(
+      'DOMContentLoaded',
+      () => {
+        injector.init();
+      },
+      { once: true }
+    );
   } else {
     injector.init();
   }

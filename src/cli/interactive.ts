@@ -138,9 +138,7 @@ export class InteractiveWizard {
   private printHeader(): void {
     console.log('');
     console.log(
-      colors.cyan +
-        '┌─────────────────────────────────────────────────────────────┐' +
-        colors.reset
+      colors.cyan + '┌─────────────────────────────────────────────────────────────┐' + colors.reset
     );
     console.log(
       colors.cyan +
@@ -175,9 +173,7 @@ export class InteractiveWizard {
         colors.reset
     );
     console.log(
-      colors.cyan +
-        '└─────────────────────────────────────────────────────────────┘' +
-        colors.reset
+      colors.cyan + '└─────────────────────────────────────────────────────────────┘' + colors.reset
     );
     console.log('');
   }
@@ -325,9 +321,7 @@ export class InteractiveWizard {
    */
   private async askReportFormats(): Promise<('html' | 'json' | 'md')[]> {
     console.log(colors.bold + '📄 Step 5/7: Report Formats' + colors.reset);
-    console.log(
-      colors.dim + '   Which report formats do you want to generate?' + colors.reset
-    );
+    console.log(colors.dim + '   Which report formats do you want to generate?' + colors.reset);
     console.log('');
 
     const formats: ('html' | 'json' | 'md')[] = [];
@@ -384,7 +378,9 @@ export class InteractiveWizard {
   private async askHeadless(): Promise<boolean> {
     console.log(colors.bold + '👻 Step 7/7: Browser Mode' + colors.reset);
     console.log(colors.dim + '   Run browser in headless mode (invisible)?' + colors.reset);
-    console.log(colors.dim + '   Note: If you want to interact with your site, choose No.' + colors.reset);
+    console.log(
+      colors.dim + '   Note: If you want to interact with your site, choose No.' + colors.reset
+    );
     console.log('');
 
     const answer = await this.prompt(
@@ -400,9 +396,7 @@ export class InteractiveWizard {
    */
   private printSummary(config: WizardConfig): void {
     console.log(
-      colors.cyan +
-        '┌─────────────────────────────────────────────────────────────┐' +
-        colors.reset
+      colors.cyan + '┌─────────────────────────────────────────────────────────────┐' + colors.reset
     );
     console.log(
       colors.cyan +
@@ -416,9 +410,7 @@ export class InteractiveWizard {
         colors.reset
     );
     console.log(
-      colors.cyan +
-        '├─────────────────────────────────────────────────────────────┤' +
-        colors.reset
+      colors.cyan + '├─────────────────────────────────────────────────────────────┤' + colors.reset
     );
     console.log(
       colors.cyan +
@@ -495,9 +487,7 @@ export class InteractiveWizard {
       );
     }
     console.log(
-      colors.cyan +
-        '└─────────────────────────────────────────────────────────────┘' +
-        colors.reset
+      colors.cyan + '└─────────────────────────────────────────────────────────────┘' + colors.reset
     );
     console.log('');
   }
@@ -507,7 +497,12 @@ export class InteractiveWizard {
    */
   private async askConfirm(): Promise<boolean> {
     const answer = await this.prompt(
-      colors.green + '   Start scan with these settings? ' + colors.dim + '(Y/n)' + colors.reset + ': ',
+      colors.green +
+        '   Start scan with these settings? ' +
+        colors.dim +
+        '(Y/n)' +
+        colors.reset +
+        ': ',
       'y'
     );
     return answer.toLowerCase() !== 'n';
@@ -532,7 +527,9 @@ export class InteractiveWizard {
     // Display options
     options.forEach((opt, i) => {
       const isDefault = JSON.stringify(opt.value) === JSON.stringify(defaultValue);
-      const marker = isDefault ? colors.green + '●' + colors.reset : colors.dim + '○' + colors.reset;
+      const marker = isDefault
+        ? colors.green + '●' + colors.reset
+        : colors.dim + '○' + colors.reset;
       const label = isDefault ? colors.bold + opt.label + colors.reset : opt.label;
       const desc = opt.description ? colors.dim + ' - ' + opt.description + colors.reset : '';
       console.log(`   ${marker} ${i + 1}. ${label}${desc}`);
@@ -551,9 +548,7 @@ export class InteractiveWizard {
     }
 
     // Try matching by label
-    const matched = options.find(
-      (opt) => opt.label.toLowerCase() === answer.toLowerCase()
-    );
+    const matched = options.find((opt) => opt.label.toLowerCase() === answer.toLowerCase());
     if (matched) {
       return matched.value;
     }

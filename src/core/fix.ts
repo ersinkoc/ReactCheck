@@ -81,8 +81,7 @@ const BUILTIN_RULES: FixRule[] = [
     suggest: (stats) => ({
       severity: stats.avgRenderTime > 50 ? 'critical' : 'warning',
       issue: `Component "${stats.name}" has slow renders averaging ${stats.avgRenderTime.toFixed(1)}ms`,
-      cause:
-        'Expensive calculations or data transformations are being performed on every render',
+      cause: 'Expensive calculations or data transformations are being performed on every render',
       codeBefore: generateExpensiveCode(stats.name),
       codeAfter: generateUseMemoCode(stats.name),
       explanation:
@@ -166,7 +165,7 @@ const BUILTIN_RULES: FixRule[] = [
       codeBefore: generateStateHighCode(stats.name),
       codeAfter: generateStateColocationCode(stats.name),
       explanation:
-        'Moving state closer to where it\'s used (colocation) reduces the re-render scope. ' +
+        "Moving state closer to where it's used (colocation) reduces the re-render scope. " +
         'Only components that actually need the state will update.',
       impact: `Could reduce cascade depth from ${stats.chain.length} to 1-2 components`,
     }),
@@ -186,14 +185,13 @@ const BUILTIN_RULES: FixRule[] = [
     suggest: (stats) => ({
       severity: stats.severity === 'healthy' ? 'info' : stats.severity,
       issue: `Component "${stats.name}" renders frequently (${stats.renders} times) with mixed concerns`,
-      cause:
-        'The component contains parts that update at different rates, causing full re-renders',
+      cause: 'The component contains parts that update at different rates, causing full re-renders',
       codeBefore: generateMonolithCode(stats.name),
       codeAfter: generateExtractedCode(stats.name),
       explanation:
         'Extracting frequently-updating parts into separate components allows React to ' +
         'optimize renders for each part independently.',
-      impact: 'Isolates render cycles so fast-updating parts don\'t affect slow-updating parts',
+      impact: "Isolates render cycles so fast-updating parts don't affect slow-updating parts",
     }),
   },
 ];
@@ -596,7 +594,9 @@ export class FixSuggester extends EventEmitter<FixEvents> {
    * @param ruleId - Rule identifier
    * @returns Rule info or undefined
    */
-  getRule(ruleId: string): { id: string; name: string; description: string; fixType: FixType } | undefined {
+  getRule(
+    ruleId: string
+  ): { id: string; name: string; description: string; fixType: FixType } | undefined {
     const rule = this.rules.find((r) => r.id === ruleId);
     if (!rule) return undefined;
     return {

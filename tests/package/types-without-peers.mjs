@@ -10,17 +10,35 @@ import { join } from 'node:path';
 const root = process.env.OXOG_PACKAGE_ROOT;
 if (!root) throw new Error('OXOG_PACKAGE_ROOT is not set (run through scripts/check-package.mjs)');
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-const optionalPeers = Object.keys(manifest.peerDependenciesMeta ?? {}).filter((name) => manifest.peerDependenciesMeta[name]?.optional);
+const optionalPeers = Object.keys(manifest.peerDependenciesMeta ?? {}).filter(
+  (name) => manifest.peerDependenciesMeta[name]?.optional
+);
 const parkedName = (name) => `parked-${name.replace('/', '__')}`;
 const parked = optionalPeers.filter((name) => existsSync(join('node_modules', name)));
 for (const name of parked) renameSync(join('node_modules', name), parkedName(name));
 try {
-  execFileSync(process.execPath, [
-    join(root, 'node_modules/typescript/bin/tsc'),
-    '--noEmit', '--strict', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', '--verbatimModuleSyntax',
-    '--skipLibCheck', 'false', '--types', 'node', '--typeRoots', join(root, 'node_modules/@types'),
-    'types.mts', 'types.cts',
-  ], { stdio: 'inherit' });
+  execFileSync(
+    process.execPath,
+    [
+      join(root, 'node_modules/typescript/bin/tsc'),
+      '--noEmit',
+      '--strict',
+      '--module',
+      'NodeNext',
+      '--moduleResolution',
+      'NodeNext',
+      '--verbatimModuleSyntax',
+      '--skipLibCheck',
+      'false',
+      '--types',
+      'node',
+      '--typeRoots',
+      join(root, 'node_modules/@types'),
+      'types.mts',
+      'types.cts',
+    ],
+    { stdio: 'inherit' }
+  );
 } finally {
   for (const name of parked) renameSync(parkedName(name), join('node_modules', name));
 }

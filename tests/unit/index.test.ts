@@ -21,7 +21,11 @@ describe('ReactCheck Main Module', () => {
   });
 
   it('does not install anything into a page or global scope on import', () => {
-    const g = globalThis as { window?: unknown; __REACTCHECK__?: unknown; __REACT_DEVTOOLS_GLOBAL_HOOK__?: unknown };
+    const g = globalThis as {
+      window?: unknown;
+      __REACTCHECK__?: unknown;
+      __REACT_DEVTOOLS_GLOBAL_HOOK__?: unknown;
+    };
     expect(g.window).toBeUndefined();
     expect(g.__REACTCHECK__).toBeUndefined();
     expect(g.__REACT_DEVTOOLS_GLOBAL_HOOK__).toBeUndefined();
@@ -29,7 +33,9 @@ describe('ReactCheck Main Module', () => {
 
   describe('exports', () => {
     it('should export VERSION equal to package.json version', () => {
-      const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string };
+      const pkg = JSON.parse(
+        readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
+      ) as { version: string };
       expect(ReactCheck.VERSION).toBe(pkg.version);
     });
 

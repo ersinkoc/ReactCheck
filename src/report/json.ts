@@ -37,7 +37,8 @@ export function generateJSONReport(report: SessionReport, pretty: boolean = true
       expectedRenders: comp.expectedRenders,
       avgRenderTime: Math.round(comp.avgRenderTime * 100) / 100,
       maxRenderTime: Math.round(comp.maxRenderTime * 100) / 100,
-      minRenderTime: comp.minRenderTime === Infinity ? 0 : Math.round(comp.minRenderTime * 100) / 100,
+      minRenderTime:
+        comp.minRenderTime === Infinity ? 0 : Math.round(comp.minRenderTime * 100) / 100,
       totalRenderTime: Math.round(comp.totalRenderTime * 100) / 100,
       unnecessary: comp.unnecessary,
       severity: comp.severity,
@@ -128,8 +129,10 @@ export function validateJSONReport(data: unknown): string[] {
   // Validate summary
   if (report['summary'] && typeof report['summary'] === 'object') {
     const summary = report['summary'] as Record<string, unknown>;
-    if (typeof summary['totalComponents'] !== 'number') errors.push('summary.totalComponents must be a number');
-    if (typeof summary['totalRenders'] !== 'number') errors.push('summary.totalRenders must be a number');
+    if (typeof summary['totalComponents'] !== 'number')
+      errors.push('summary.totalComponents must be a number');
+    if (typeof summary['totalRenders'] !== 'number')
+      errors.push('summary.totalRenders must be a number');
   }
 
   // Validate components

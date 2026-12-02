@@ -220,7 +220,8 @@ export class List<T = unknown> {
    */
   render(buffer: ScreenBuffer, x: number, y: number, width: number): void {
     // Calculate content width (minus scrollbar if shown)
-    const scrollbarWidth = this.options.showScrollbar && this.items.length > this.visibleHeight ? 1 : 0;
+    const scrollbarWidth =
+      this.options.showScrollbar && this.items.length > this.visibleHeight ? 1 : 0;
     const contentWidth = width - scrollbarWidth;
 
     // Empty state
@@ -401,9 +402,9 @@ export class List<T = unknown> {
  * @param stats - Component statistics
  * @returns List items
  */
-export function createComponentListItems<T extends { name: string; renders: number; severity: Severity | 'healthy' }>(
-  stats: T[]
-): ListItem<T>[] {
+export function createComponentListItems<
+  T extends { name: string; renders: number; severity: Severity | 'healthy' },
+>(stats: T[]): ListItem<T>[] {
   return stats.map((stat) => ({
     label: stat.name,
     value: stat,

@@ -206,11 +206,16 @@ describe('Scan Command', () => {
         '-P', // proxy
         '-s', // silent
         '-r', // report
-        '-f', 'json', // format
-        '-o', './out', // output
-        '-p', '5000', // port
-        '-d', '30', // duration
-        '-c', 'config.js', // config
+        '-f',
+        'json', // format
+        '-o',
+        './out', // output
+        '-p',
+        '5000', // port
+        '-d',
+        '30', // duration
+        '-c',
+        'config.js', // config
         'localhost:3000',
       ]);
       const options = parseScanOptions(args);
@@ -231,8 +236,10 @@ describe('Scan Command', () => {
         '--format=html',
         '--verbose',
         '--headless',
-        '--threshold-critical', '75',
-        '--threshold-warning', '25',
+        '--threshold-critical',
+        '75',
+        '--threshold-warning',
+        '25',
         'https://myapp.dev',
       ]);
       const options = parseScanOptions(args);

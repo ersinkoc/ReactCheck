@@ -43,11 +43,21 @@ ReactDOM.createRoot(document.getElementById('root')).render(h(App));
 const files = {
   '/': ['text/html', page],
   '/react.js': ['text/javascript', readFileSync(umd, 'utf8')],
-  '/react-dom.js': ['text/javascript', readFileSync(join(root, 'node_modules', 'react-dom', 'umd', 'react-dom.development.js'), 'utf8')],
+  '/react-dom.js': [
+    'text/javascript',
+    readFileSync(
+      join(root, 'node_modules', 'react-dom', 'umd', 'react-dom.development.js'),
+      'utf8'
+    ),
+  ],
 };
 const server = createServer((req, res) => {
   const f = files[req.url];
-  if (!f) { res.writeHead(404); res.end(); return; }
+  if (!f) {
+    res.writeHead(404);
+    res.end();
+    return;
+  }
   res.writeHead(200, { 'content-type': f[0] });
   res.end(f[1]);
 });
@@ -57,19 +67,29 @@ const expected = { App: 1, Ticker: 31, Leaf: 31, Static: 31, MemoChild: 1, Idle:
 const check = (components, label) => {
   const got = Object.fromEntries(components.map((c) => [c.name, c.renders]));
   for (const [name, renders] of Object.entries(expected)) {
-    if (got[name] !== renders) throw new Error(`${label}: ${name} rendered ${renders}x but was reported ${got[name]}x (${JSON.stringify(got)})`);
+    if (got[name] !== renders)
+      throw new Error(
+        `${label}: ${name} rendered ${renders}x but was reported ${got[name]}x (${JSON.stringify(got)})`
+      );
   }
   const statik = components.find((c) => c.name === 'Static');
-  if (statik.unnecessary !== 30) throw new Error(`${label}: Static should have 30 unnecessary renders, got ${statik.unnecessary}`);
+  if (statik.unnecessary !== 30)
+    throw new Error(
+      `${label}: Static should have 30 unnecessary renders, got ${statik.unnecessary}`
+    );
 };
 
 // Ticker's state updates re-render Leaf and Static: the report must contain that chain
 // and the parent of each child (1.3.0 always reported chains: [])
 const checkChains = (report, label) => {
   const chain = report.chains.find((c) => c.chain.includes('Ticker') && c.chain.includes('Leaf'));
-  if (!chain) throw new Error(`${label}: no Ticker -> Leaf render chain (${JSON.stringify(report.chains.slice(0, 3))})`);
+  if (!chain)
+    throw new Error(
+      `${label}: no Ticker -> Leaf render chain (${JSON.stringify(report.chains.slice(0, 3))})`
+    );
   const leaf = report.components.find((c) => c.name === 'Leaf');
-  if (leaf.parent !== 'Ticker') throw new Error(`${label}: Leaf parent should be Ticker, got ${leaf.parent}`);
+  if (leaf.parent !== 'Ticker')
+    throw new Error(`${label}: Leaf parent should be Ticker, got ${leaf.parent}`);
 };
 
 // A free port for the CLI's WebSocket server (no fixed port: other processes may hold it)
@@ -86,23 +106,47 @@ try {
   const bin = join(process.cwd(), 'node_modules', '.bin', 'react-check');
   // Async spawn: this process serves the page, so it must not block while the CLI runs
   const r = await new Promise((resolve, reject) => {
-    const child = spawn(bin, [url, '--silent', '--headless', '--duration', '3', '--port', String(freePort), '--format', 'json', '--output', out], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const child = spawn(
+      bin,
+      [
+        url,
+        '--silent',
+        '--headless',
+        '--duration',
+        '3',
+        '--port',
+        String(freePort),
+        '--format',
+        'json',
+        '--output',
+        out,
+      ],
+      {
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }
+    );
     let stdout = '';
     let stderr = '';
-    child.stdout.on('data', (d) => { stdout += d; });
-    child.stderr.on('data', (d) => { stderr += d; });
+    child.stdout.on('data', (d) => {
+      stdout += d;
+    });
+    child.stderr.on('data', (d) => {
+      stderr += d;
+    });
     const timer = setTimeout(() => child.kill('SIGKILL'), 60_000);
     child.on('error', reject);
-    child.on('close', (status) => { clearTimeout(timer); resolve({ status, stdout, stderr }); });
+    child.on('close', (status) => {
+      clearTimeout(timer);
+      resolve({ status, stdout, stderr });
+    });
   });
   if (r.status !== 0) throw new Error(`scan exited ${r.status}\n${r.stdout}\n${r.stderr}`);
   const json = readdirSync(out).find((f) => f.endsWith('.json'));
   const cliReport = JSON.parse(readFileSync(join(out, json), 'utf8'));
   check(cliReport.components, 'CLI scan');
   checkChains(cliReport, 'CLI scan');
-  if (!/React detected: 18\.\d+\.\d+/.test(r.stdout)) throw new Error(`CLI scan did not report the React version:\n${r.stdout}`);
+  if (!/React detected: 18\.\d+\.\d+/.test(r.stdout))
+    throw new Error(`CLI scan did not report the React version:\n${r.stdout}`);
 
   const { quickScan } = await import('@oxog/react-check');
   const report = await quickScan(url, { duration: 2500 });

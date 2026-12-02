@@ -91,7 +91,7 @@ export class BrowserScanner extends EventEmitter<BrowserScannerEvents> {
   constructor(config: Partial<ScannerConfig> = {}, win?: WindowWithReactDevTools) {
     super();
     this.config = { ...DEFAULT_CONFIG, ...config };
-    this.win = win ?? (typeof window !== 'undefined' ? window : {} as WindowWithReactDevTools);
+    this.win = win ?? (typeof window !== 'undefined' ? window : ({} as WindowWithReactDevTools));
   }
 
   /**
@@ -306,7 +306,9 @@ export class BrowserScanner extends EventEmitter<BrowserScannerEvents> {
    */
   processCommit(rootFiber: FiberNode): void {
     // Iterative traversal so that very wide/deep trees cannot overflow the stack
-    const stack: Array<{ fiber: FiberNode; parent: string | null }> = [{ fiber: rootFiber, parent: null }];
+    const stack: Array<{ fiber: FiberNode; parent: string | null }> = [
+      { fiber: rootFiber, parent: null },
+    ];
 
     while (stack.length > 0) {
       const item = stack.pop();
@@ -360,7 +362,7 @@ export class BrowserScanner extends EventEmitter<BrowserScannerEvents> {
     const renderInfo = createRenderInfo(
       fiber,
       phase,
-      alternate ? alternate.memoizedProps ?? {} : null,
+      alternate ? (alternate.memoizedProps ?? {}) : null,
       alternate ? alternate.memoizedState : undefined
     );
 

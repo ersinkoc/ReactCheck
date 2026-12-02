@@ -144,13 +144,15 @@ export { VERSION } from './version.js';
  * scanner.start();
  * ```
  */
-export function createScanner(options: {
-  thresholds?: { critical?: number; warning?: number; fps?: number };
-  /** Only track components matching one of these glob patterns */
-  include?: string[];
-  /** Ignore components matching one of these glob patterns */
-  exclude?: string[];
-} = {}): Scanner {
+export function createScanner(
+  options: {
+    thresholds?: { critical?: number; warning?: number; fps?: number };
+    /** Only track components matching one of these glob patterns */
+    include?: string[];
+    /** Ignore components matching one of these glob patterns */
+    exclude?: string[];
+  } = {}
+): Scanner {
   const config: Partial<ScannerConfig> = {};
   if (options.include) config.include = options.include;
   if (options.exclude) config.exclude = options.exclude;
@@ -179,11 +181,13 @@ export function createScanner(options: {
  * const paths = await generator.saveAll(report);
  * ```
  */
-export function createReportGenerator(options: {
-  formats?: Array<'html' | 'json' | 'md'>;
-  output?: string;
-  includeSourceCode?: boolean;
-} = {}): ReportGenerator {
+export function createReportGenerator(
+  options: {
+    formats?: Array<'html' | 'json' | 'md'>;
+    output?: string;
+    includeSourceCode?: boolean;
+  } = {}
+): ReportGenerator {
   return new ReportGenerator({
     enabled: true,
     formats: options.formats ?? ['html', 'json'],

@@ -1,15 +1,15 @@
-import { memo } from 'react'
+import { memo } from 'react';
 
 interface SearchInputProps {
-  value: string
-  onChange: (value: string) => void
+  value: string;
+  onChange: (value: string) => void;
 }
 
 /**
  * SearchInput component - Properly memoized for comparison
  */
 export const SearchInput = memo(function SearchInput({ value, onChange }: SearchInputProps) {
-  console.log('[SearchInput] Rendering')
+  console.log('[SearchInput] Rendering');
 
   return (
     <div className="search-input">
@@ -20,5 +20,5 @@ export const SearchInput = memo(function SearchInput({ value, onChange }: Search
         onChange={(e) => onChange(e.target.value)}
       />
     </div>
-  )
-})
+  );
+});

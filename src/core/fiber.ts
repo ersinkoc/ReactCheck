@@ -187,8 +187,9 @@ export function didFiberRender(fiber: FiberNode): boolean {
       return (flags & PERFORMED_WORK_FLAG) === PERFORMED_WORK_FLAG;
     }
     default:
-      return prev.memoizedProps !== fiber.memoizedProps ||
-        prev.memoizedState !== fiber.memoizedState;
+      return (
+        prev.memoizedProps !== fiber.memoizedProps || prev.memoizedState !== fiber.memoizedState
+      );
   }
 }
 
@@ -257,7 +258,10 @@ export function getParentFiber(fiber: FiberNode): FiberNode | null {
  * @param root - Root fiber
  * @param callback - Function to call for each component
  */
-export function walkFiberTree(root: FiberNode, callback: (fiber: FiberNode) => void | boolean): void {
+export function walkFiberTree(
+  root: FiberNode,
+  callback: (fiber: FiberNode) => void | boolean
+): void {
   const stack: FiberNode[] = [root];
 
   while (stack.length > 0) {
@@ -349,9 +353,7 @@ export function createRenderInfo(
 ): RenderInfo {
   const componentName = getComponentName(fiber);
   const renderTime = fiber.actualDuration ?? 0;
-  const changedProps = prevProps
-    ? getChangedProps(prevProps, fiber.memoizedProps)
-    : undefined;
+  const changedProps = prevProps ? getChangedProps(prevProps, fiber.memoizedProps) : undefined;
 
   // Check if render was necessary
   // A render is considered unnecessary if:
@@ -407,10 +409,7 @@ export function getReactVersion(hook: ReactDevToolsHook): string {
  * @returns true if memoized
  */
 export function isMemoized(fiber: FiberNode): boolean {
-  return (
-    fiber.tag === FiberTag.MemoComponent ||
-    fiber.tag === FiberTag.SimpleMemoComponent
-  );
+  return fiber.tag === FiberTag.MemoComponent || fiber.tag === FiberTag.SimpleMemoComponent;
 }
 
 /**

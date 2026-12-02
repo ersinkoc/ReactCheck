@@ -49,7 +49,14 @@ describe('BrowserScanner.processCommit', () => {
     const scanner = new BrowserScanner({}, {} as WindowWithReactDevTools);
     const events = collect(scanner);
     scanner.processCommit(makeFiber(tree));
-    expect(counts(events)).toEqual({ App: 1, Ticker: 1, Leaf: 1, Static: 1, MemoChild: 1, Idle: 1 });
+    expect(counts(events)).toEqual({
+      App: 1,
+      Ticker: 1,
+      Leaf: 1,
+      Static: 1,
+      MemoChild: 1,
+      Idle: 1,
+    });
     expect(events.every((e) => e.render.phase === 'mount')).toBe(true);
   });
 
@@ -105,26 +112,37 @@ describe('BrowserScanner.processCommit', () => {
   it('counts React.memo (MemoComponent) wrappers once, through the inner component', () => {
     const scanner = new BrowserScanner({}, {} as WindowWithReactDevTools);
     const events = collect(scanner);
-    scanner.processCommit(makeFiber({
-      name: 'Root',
-      tag: FiberTag.HostRoot,
-      children: [{ name: 'Wrapper', tag: FiberTag.MemoComponent, children: [{ name: 'Inner' }] }],
-    }));
+    scanner.processCommit(
+      makeFiber({
+        name: 'Root',
+        tag: FiberTag.HostRoot,
+        children: [{ name: 'Wrapper', tag: FiberTag.MemoComponent, children: [{ name: 'Inner' }] }],
+      })
+    );
     expect(events.map((e) => e.render.componentName)).toEqual(['Inner']);
   });
 
   it('handles very wide trees without recursion (no stack overflow)', () => {
     const children: Spec[] = Array.from({ length: 100_000 }, (_, i) => ({ name: `Row${i % 10}` }));
-    const root = makeFiber({ name: 'Root', tag: FiberTag.HostRoot, children: [{ name: 'List', children }] });
+    const root = makeFiber({
+      name: 'Root',
+      tag: FiberTag.HostRoot,
+      children: [{ name: 'List', children }],
+    });
     const scanner = new BrowserScanner({}, {} as WindowWithReactDevTools);
     let total = 0;
-    scanner.on('render', () => { total++; });
+    scanner.on('render', () => {
+      total++;
+    });
     expect(() => scanner.processCommit(root)).not.toThrow();
     expect(total).toBe(100_001);
   });
 
   it('respects include/exclude patterns without regex injection', () => {
-    const scanner = new BrowserScanner({ exclude: ['Lea*', 'Bad(name'] }, {} as WindowWithReactDevTools);
+    const scanner = new BrowserScanner(
+      { exclude: ['Lea*', 'Bad(name'] },
+      {} as WindowWithReactDevTools
+    );
     const events = collect(scanner);
     scanner.processCommit(makeFiber(tree));
     expect(Object.keys(counts(events))).not.toContain('Leaf');
@@ -223,7 +241,9 @@ describe('1.3.1 regressions', () => {
     current = commit(current, new Set(['Ticker', 'Leaf', 'Static']), { Leaf: { v: 1 } });
     scanner.processCommit(current);
 
-    const parents = Object.fromEntries(events.map((e) => [e.render.componentName, e.render.parent]));
+    const parents = Object.fromEntries(
+      events.map((e) => [e.render.componentName, e.render.parent])
+    );
     expect(parents).toEqual({ Ticker: 'App', Leaf: 'Ticker', Static: 'Ticker' });
   });
 
@@ -235,7 +255,9 @@ describe('1.3.1 regressions', () => {
     core.start();
     const browser = new BrowserScanner({}, {} as WindowWithReactDevTools);
     // The CLI forwards the JSON payload only: scanner.addRender(message.payload)
-    browser.on('render', ({ render }) => core.addRender(JSON.parse(JSON.stringify(render)) as typeof render));
+    browser.on('render', ({ render }) =>
+      core.addRender(JSON.parse(JSON.stringify(render)) as typeof render)
+    );
     let current = makeFiber(tree);
     browser.processCommit(current);
     current = commit(current, new Set(['Ticker', 'Leaf', 'Static']), { Leaf: { v: 1 } });

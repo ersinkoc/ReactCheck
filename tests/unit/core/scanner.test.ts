@@ -30,7 +30,12 @@ describe('Scanner', () => {
     for (const name of ['App', 'AppShell', 'AppDebugPanel', 'List1', 'List12', 'Other']) {
       scanner.addRender(render(name));
     }
-    expect(scanner.getSnapshot().map((c) => c.name).sort()).toEqual(['App', 'AppShell', 'List1']);
+    expect(
+      scanner
+        .getSnapshot()
+        .map((c) => c.name)
+        .sort()
+    ).toEqual(['App', 'AppShell', 'List1']);
   });
 
   it('treats regex characters in patterns literally', () => {
@@ -78,7 +83,10 @@ describe('Scanner', () => {
     scanner = new Scanner();
     scanner.start();
     scanner.addRender(render('A'));
-    const internals = scanner as unknown as { fpsInterval: NodeJS.Timeout; batchTimeout: NodeJS.Timeout };
+    const internals = scanner as unknown as {
+      fpsInterval: NodeJS.Timeout;
+      batchTimeout: NodeJS.Timeout;
+    };
     expect(internals.fpsInterval.hasRef()).toBe(false);
     expect(internals.batchTimeout.hasRef()).toBe(false);
   });
@@ -91,7 +99,11 @@ describe('Scanner', () => {
     };
     const all = noisy(new Scanner());
     expect(all).toContain('React.memo');
-    const filtered = noisy(new Scanner({ rules: { 'unnecessary-rerenders-memo': 'off', 'expensive-computation-memo': ['off', {}] } }));
+    const filtered = noisy(
+      new Scanner({
+        rules: { 'unnecessary-rerenders-memo': 'off', 'expensive-computation-memo': ['off', {}] },
+      })
+    );
     expect(filtered).not.toContain('React.memo');
     expect(filtered.length).toBeLessThan(all.length);
   });
@@ -101,7 +113,11 @@ describe('Scanner suggestions (1.3.1)', () => {
   it('regenerates suggestions when the component keeps rendering (regression: text and severity went stale)', () => {
     const scanner = createScanner({ thresholds: { warning: 10, critical: 40 } });
     scanner.start();
-    const add = (i: number): void => scanner.addRender(render('Row', { renderCount: i, phase: i === 1 ? 'mount' : 'update', necessary: i === 1 }), 'List');
+    const add = (i: number): void =>
+      scanner.addRender(
+        render('Row', { renderCount: i, phase: i === 1 ? 'mount' : 'update', necessary: i === 1 }),
+        'List'
+      );
     for (let i = 1; i <= 12; i++) add(i);
     const early = scanner.getSuggestions().find((s) => s.fix === 'React.memo');
     expect(early?.severity).toBe('warning');
@@ -110,8 +126,12 @@ describe('Scanner suggestions (1.3.1)', () => {
     const memo = scanner.getSuggestions().find((s) => s.fix === 'React.memo');
     expect(memo?.severity).toBe('critical');
     expect(memo?.issue).toContain('out of 100 total renders');
-    expect(scanner.getComponentSuggestions('Row').find((s) => s.fix === 'React.memo')?.issue).toContain('99 times');
-    expect(scanner.export().suggestions.find((s) => s.fix === 'React.memo')?.issue).toContain('out of 100');
+    expect(
+      scanner.getComponentSuggestions('Row').find((s) => s.fix === 'React.memo')?.issue
+    ).toContain('99 times');
+    expect(scanner.export().suggestions.find((s) => s.fix === 'React.memo')?.issue).toContain(
+      'out of 100'
+    );
     scanner.stop();
   });
 

@@ -84,9 +84,11 @@ describe('Init Command', () => {
 
     it('should not overwrite existing config', async () => {
       vi.mocked(fs.exists).mockResolvedValue(true);
-      vi.mocked(fs.readTextFile).mockResolvedValue(JSON.stringify({
-        thresholds: { critical: 50 },
-      }));
+      vi.mocked(fs.readTextFile).mockResolvedValue(
+        JSON.stringify({
+          thresholds: { critical: 50 },
+        })
+      );
 
       const args = createMockArgs();
       const result = await runInitCommand(args);
@@ -97,9 +99,11 @@ describe('Init Command', () => {
 
     it('should validate existing JSON config', async () => {
       vi.mocked(fs.exists).mockResolvedValue(true);
-      vi.mocked(fs.readTextFile).mockResolvedValue(JSON.stringify({
-        thresholds: { critical: 50, warning: 20 },
-      }));
+      vi.mocked(fs.readTextFile).mockResolvedValue(
+        JSON.stringify({
+          thresholds: { critical: 50, warning: 20 },
+        })
+      );
 
       const args = createMockArgs(['existing.json']);
       const result = await runInitCommand(args);
@@ -111,9 +115,11 @@ describe('Init Command', () => {
 
     it('should report validation errors for invalid existing config', async () => {
       vi.mocked(fs.exists).mockResolvedValue(true);
-      vi.mocked(fs.readTextFile).mockResolvedValue(JSON.stringify({
-        thresholds: { critical: 10, warning: 50 },
-      }));
+      vi.mocked(fs.readTextFile).mockResolvedValue(
+        JSON.stringify({
+          thresholds: { critical: 10, warning: 50 },
+        })
+      );
 
       const args = createMockArgs(['existing.json']);
       const result = await runInitCommand(args);
@@ -158,9 +164,7 @@ describe('Init Command', () => {
       const args = createMockArgs();
       await runInitCommand(args);
 
-      expect(consoleLogSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Created')
-      );
+      expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('Created'));
     });
 
     it('should print usage hints after creating config', async () => {
@@ -171,12 +175,8 @@ describe('Init Command', () => {
       await runInitCommand(args);
 
       // Should print configuration options
-      expect(consoleLogSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Configuration options')
-      );
-      expect(consoleLogSpy).toHaveBeenCalledWith(
-        expect.stringContaining('npx @oxog/react-check')
-      );
+      expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('Configuration options'));
+      expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('npx @oxog/react-check'));
     });
 
     it('should skip JS config validation (only validates JSON)', async () => {
@@ -195,25 +195,19 @@ describe('Init Command', () => {
     it('should print example configurations', () => {
       printExampleConfigs();
 
-      expect(consoleLogSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Example Configurations')
-      );
+      expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('Example Configurations'));
     });
 
     it('should include strict configuration example', () => {
       printExampleConfigs();
 
-      expect(consoleLogSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Strict configuration')
-      );
+      expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('Strict configuration'));
     });
 
     it('should include CI/CD configuration example', () => {
       printExampleConfigs();
 
-      expect(consoleLogSpy).toHaveBeenCalledWith(
-        expect.stringContaining('CI/CD configuration')
-      );
+      expect(consoleLogSpy).toHaveBeenCalledWith(expect.stringContaining('CI/CD configuration'));
     });
 
     it('should include focus on specific components example', () => {

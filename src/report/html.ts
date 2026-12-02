@@ -447,7 +447,11 @@ function renderIssues(report: SessionReport): string {
 /**
  * Render single issue card
  */
-function renderIssueCard(comp: ComponentStats, severity: string, suggestions: FixSuggestion[]): string {
+function renderIssueCard(
+  comp: ComponentStats,
+  severity: string,
+  suggestions: FixSuggestion[]
+): string {
   const compSuggestions = suggestions.filter((s) => s.componentName === comp.name);
 
   return `
@@ -460,10 +464,14 @@ function renderIssueCard(comp: ComponentStats, severity: string, suggestions: Fi
           <span>${text(formatRenderTime(comp.avgRenderTime))} avg</span>
         </div>
       </div>
-      ${compSuggestions.length > 0 ? `
+      ${
+        compSuggestions.length > 0
+          ? `
         <p><strong>Suggested Fix:</strong> ${escapeHtml(compSuggestions[0]?.fix ?? '')}</p>
         <p>${escapeHtml(compSuggestions[0]?.issue ?? '')}</p>
-      ` : ''}
+      `
+          : ''
+      }
     </div>
   `;
 }
@@ -500,7 +508,9 @@ function renderChains(report: SessionReport): string {
  * Render suggestions section
  */
 function renderSuggestions(report: SessionReport): string {
-  const top = report.suggestions.filter((s) => s.severity === 'critical' || s.severity === 'warning').slice(0, 5);
+  const top = report.suggestions
+    .filter((s) => s.severity === 'critical' || s.severity === 'warning')
+    .slice(0, 5);
 
   if (top.length === 0) {
     return '';

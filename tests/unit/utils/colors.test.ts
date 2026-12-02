@@ -331,20 +331,26 @@ describe('colors', () => {
       process.env['FORCE_COLOR'] = '1';
       delete process.env['NO_COLOR'];
       // Re-import to test with new env
-      const { supportsColor: newSupport } = await import('../../../src/utils/colors.js?force1=' + Date.now());
+      const { supportsColor: newSupport } = await import(
+        '../../../src/utils/colors.js?force1=' + Date.now()
+      );
       expect(newSupport).toBe(true);
     });
 
     it('should respect FORCE_COLOR=0', async () => {
       process.env['FORCE_COLOR'] = '0';
-      const { supportsColor: newSupport } = await import('../../../src/utils/colors.js?force0=' + Date.now());
+      const { supportsColor: newSupport } = await import(
+        '../../../src/utils/colors.js?force0=' + Date.now()
+      );
       expect(newSupport).toBe(false);
     });
 
     it('should respect NO_COLOR', async () => {
       delete process.env['FORCE_COLOR'];
       process.env['NO_COLOR'] = '1';
-      const { supportsColor: newSupport } = await import('../../../src/utils/colors.js?nocolor=' + Date.now());
+      const { supportsColor: newSupport } = await import(
+        '../../../src/utils/colors.js?nocolor=' + Date.now()
+      );
       expect(newSupport).toBe(false);
     });
 
@@ -353,7 +359,9 @@ describe('colors', () => {
       delete process.env['NO_COLOR'];
       process.env['TERM'] = 'dumb';
       Object.defineProperty(process.stdout, 'isTTY', { value: true, writable: true });
-      const { supportsColor: newSupport } = await import('../../../src/utils/colors.js?dumb=' + Date.now());
+      const { supportsColor: newSupport } = await import(
+        '../../../src/utils/colors.js?dumb=' + Date.now()
+      );
       expect(newSupport).toBe(false);
     });
 
@@ -365,7 +373,9 @@ describe('colors', () => {
       process.env['GITHUB_ACTIONS'] = 'true';
       // Note: CI check only happens after TTY check passes
       Object.defineProperty(process.stdout, 'isTTY', { value: true, writable: true });
-      const { supportsColor: newSupport } = await import('../../../src/utils/colors.js?ci=' + Date.now());
+      const { supportsColor: newSupport } = await import(
+        '../../../src/utils/colors.js?ci=' + Date.now()
+      );
       // Should be true because TTY is true and TERM is not 'dumb'
       expect(newSupport).toBe(true);
     });
@@ -377,7 +387,9 @@ describe('colors', () => {
       delete process.env['CI'];
       delete process.env['GITHUB_ACTIONS'];
       Object.defineProperty(process.stdout, 'isTTY', { value: false, writable: true });
-      const { supportsColor: newSupport } = await import('../../../src/utils/colors.js?notty=' + Date.now());
+      const { supportsColor: newSupport } = await import(
+        '../../../src/utils/colors.js?notty=' + Date.now()
+      );
       expect(newSupport).toBe(false);
     });
   });

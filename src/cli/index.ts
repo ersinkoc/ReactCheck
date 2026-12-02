@@ -15,7 +15,6 @@ import { VERSION } from '../version.js';
 
 const logger = new Logger({ prefix: 'ReactCheck', level: LogLevel.INFO });
 
-
 /**
  * Print version information
  */
@@ -163,7 +162,9 @@ export class CLI {
             }
             return 2;
           }
-          return args.command === 'detect' ? await runDetectCommand(args) : await runReportCommand(args);
+          return args.command === 'detect'
+            ? await runDetectCommand(args)
+            : await runReportCommand(args);
         }
 
         case 'scan':
@@ -191,7 +192,9 @@ export class CLI {
             // eslint-disable-next-line no-console
             console.log('');
             // eslint-disable-next-line no-console
-            console.log('Run ' + colors.cyan + 'react-check --help' + colors.reset + ' for usage information.');
+            console.log(
+              'Run ' + colors.cyan + 'react-check --help' + colors.reset + ' for usage information.'
+            );
             return 2;
           }
 
@@ -212,13 +215,11 @@ export class CLI {
 async function main(): Promise<void> {
   // Catch unhandled errors globally
   process.on('uncaughtException', (error) => {
-     
     console.error(semantic.error('Uncaught exception:'), error);
     process.exit(1);
   });
 
   process.on('unhandledRejection', (reason) => {
-     
     console.error(semantic.error('Unhandled rejection:'), reason);
     process.exit(1);
   });
@@ -231,7 +232,6 @@ async function main(): Promise<void> {
 // Run if executed directly (not in test environment)
 if (!process.env.VITEST) {
   main().catch((error) => {
-     
     console.error(semantic.error('Fatal error:'), error);
     process.exit(1);
   });

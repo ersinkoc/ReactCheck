@@ -395,7 +395,9 @@ export class WebSocketServer extends EventEmitter<WebSocketServerEvents> {
    * @returns Accept key
    */
   private generateAcceptKey(key: string): string {
-    return createHash('sha1').update(key + WS_GUID).digest('base64');
+    return createHash('sha1')
+      .update(key + WS_GUID)
+      .digest('base64');
   }
 
   /**
@@ -498,7 +500,11 @@ export function handleBrowserMessages(
       // Invalid JSON from the page: ignore the frame
       return;
     }
-    if (message === null || typeof message !== 'object' || typeof (message as { type?: unknown }).type !== 'string') {
+    if (
+      message === null ||
+      typeof message !== 'object' ||
+      typeof (message as { type?: unknown }).type !== 'string'
+    ) {
       return;
     }
     // Handler errors are not swallowed here (they used to be hidden by the JSON try/catch)

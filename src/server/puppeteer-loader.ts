@@ -33,9 +33,14 @@ export function getPuppeteerInstallDir(
 ): string {
   const explicit = env['REACTCHECK_PUPPETEER_DIR'];
   if (explicit !== undefined && explicit !== '') return explicit;
-  const cacheRoot = platform === 'win32'
-    ? (env['LOCALAPPDATA'] !== undefined && env['LOCALAPPDATA'] !== '' ? env['LOCALAPPDATA'] : join(home, 'AppData', 'Local'))
-    : (env['XDG_CACHE_HOME'] !== undefined && env['XDG_CACHE_HOME'] !== '' ? env['XDG_CACHE_HOME'] : join(home, '.cache'));
+  const cacheRoot =
+    platform === 'win32'
+      ? env['LOCALAPPDATA'] !== undefined && env['LOCALAPPDATA'] !== ''
+        ? env['LOCALAPPDATA']
+        : join(home, 'AppData', 'Local')
+      : env['XDG_CACHE_HOME'] !== undefined && env['XDG_CACHE_HOME'] !== ''
+        ? env['XDG_CACHE_HOME']
+        : join(home, '.cache');
   return join(cacheRoot, 'react-check', 'puppeteer');
 }
 
@@ -48,11 +53,14 @@ function toPuppeteer(loaded: unknown): PuppeteerModuleLike | null {
   const candidates = [
     (loaded as { default?: unknown } | null)?.default,
     loaded,
-    ((loaded as { default?: { default?: unknown } } | null)?.default)?.default,
+    (loaded as { default?: { default?: unknown } } | null)?.default?.default,
   ];
   for (const candidate of candidates) {
-    if (candidate !== null && typeof candidate === 'object' &&
-        typeof (candidate as { launch?: unknown }).launch === 'function') {
+    if (
+      candidate !== null &&
+      typeof candidate === 'object' &&
+      typeof (candidate as { launch?: unknown }).launch === 'function'
+    ) {
       return candidate as PuppeteerModuleLike;
     }
   }
@@ -65,7 +73,9 @@ function toPuppeteer(loaded: unknown): PuppeteerModuleLike | null {
  * @param installDir - Fallback directory (defaults to getPuppeteerInstallDir())
  * @returns The Puppeteer module, or null when it is not installed
  */
-export async function loadPuppeteer(installDir: string = getPuppeteerInstallDir()): Promise<PuppeteerModuleLike | null> {
+export async function loadPuppeteer(
+  installDir: string = getPuppeteerInstallDir()
+): Promise<PuppeteerModuleLike | null> {
   try {
     const found = toPuppeteer(await import('puppeteer'));
     if (found) return found;

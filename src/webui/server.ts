@@ -321,11 +321,7 @@ export class WebUIServer extends EventEmitter<WebUIServerEvents> {
   /**
    * Handle data from client
    */
-  private handleClientData(
-    client: DashboardClient,
-    socket: Socket,
-    data: Buffer
-  ): void {
+  private handleClientData(client: DashboardClient, socket: Socket, data: Buffer): void {
     if (data.length < 2) return;
 
     const opcode = (data[0] ?? 0) & 0x0f;
@@ -429,7 +425,7 @@ export class WebUIServer extends EventEmitter<WebUIServerEvents> {
    * Update component
    */
   updateComponent(component: ComponentStats): void {
-    const index = this.currentState.components.findIndex(c => c.name === component.name);
+    const index = this.currentState.components.findIndex((c) => c.name === component.name);
     if (index >= 0) {
       this.currentState.components[index] = component;
     } else {

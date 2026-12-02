@@ -742,7 +742,15 @@ describe('didFiberRender', () => {
     const { didFiberRender } = await import('../../../src/core/fiber.js');
     const props = { a: 1 };
     const prev = createMockFiber({ tag: FiberTag.HostComponent, memoizedProps: props });
-    expect(didFiberRender(createMockFiber({ tag: FiberTag.HostComponent, alternate: prev, memoizedProps: props }))).toBe(false);
-    expect(didFiberRender(createMockFiber({ tag: FiberTag.HostComponent, alternate: prev, memoizedProps: { a: 1 } }))).toBe(true);
+    expect(
+      didFiberRender(
+        createMockFiber({ tag: FiberTag.HostComponent, alternate: prev, memoizedProps: props })
+      )
+    ).toBe(false);
+    expect(
+      didFiberRender(
+        createMockFiber({ tag: FiberTag.HostComponent, alternate: prev, memoizedProps: { a: 1 } })
+      )
+    ).toBe(true);
   });
 });

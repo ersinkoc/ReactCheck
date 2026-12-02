@@ -121,10 +121,27 @@ describe('Markdown Report Generator', () => {
   describe('generateMarkdownReport()', () => {
     it('escapes page-controlled component names so tables and viewers stay intact', () => {
       const base = createMockReport();
-      const names = ['Left|Right', '<img src=x onerror=alert(1)>', '[click](javascript:alert(1))', '`tick`'];
+      const names = [
+        'Left|Right',
+        '<img src=x onerror=alert(1)>',
+        '[click](javascript:alert(1))',
+        '`tick`',
+      ];
       const report = createMockReport({
-        components: names.map((name) => ({ ...base.components[1]!, name, parent: name, chain: ['App', name] })),
-        chains: [{ ...base.chains[0]!, trigger: names[0]!, rootCause: names[1]!, chain: ['App', '```', names[3]!] }],
+        components: names.map((name) => ({
+          ...base.components[1]!,
+          name,
+          parent: name,
+          chain: ['App', name],
+        })),
+        chains: [
+          {
+            ...base.chains[0]!,
+            trigger: names[0]!,
+            rootCause: names[1]!,
+            chain: ['App', '```', names[3]!],
+          },
+        ],
         suggestions: [],
       });
 
