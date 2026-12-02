@@ -119,6 +119,28 @@ describe('Markdown Report Generator', () => {
   });
 
   describe('generateMarkdownReport()', () => {
+    it('escapes page-controlled component names so tables and viewers stay intact', () => {
+      const base = createMockReport();
+      const names = ['Left|Right', '<img src=x onerror=alert(1)>', '[click](javascript:alert(1))', '`tick`'];
+      const report = createMockReport({
+        components: names.map((name) => ({ ...base.components[1]!, name, parent: name, chain: ['App', name] })),
+        chains: [{ ...base.chains[0]!, trigger: names[0]!, rootCause: names[1]!, chain: ['App', '```', names[3]!] }],
+        suggestions: [],
+      });
+
+      const md = generateMarkdownReport(report);
+      const row = md.split('\n').find((line) => line.startsWith('| Left'));
+      expect(row?.startsWith('| Left\\|Right | ')).toBe(true);
+      expect(row?.replace(/\\\|/g, '').split('|')).toHaveLength(7);
+      expect(md).not.toContain('<img');
+      expect(md).toContain('&lt;img src=x onerror=alert(1)&gt;');
+      expect(md).not.toContain('[click](javascript:');
+      expect(md).toContain('\\[click\\](javascript:alert(1))');
+      expect(md).toContain('\\`tick\\`');
+      // A chain containing ``` is wrapped in a longer fence
+      expect(md).toContain('````\nApp → ``` → `tick`\n````');
+    });
+
     it('should generate valid markdown', () => {
       const report = createMockReport();
       const md = generateMarkdownReport(report);

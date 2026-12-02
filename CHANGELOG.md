@@ -24,6 +24,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Numeric options accepted by validation were then read differently by the scan:
   `--port 0x0C1B` listened on a random port and `--threshold-critical 1e2` used 1
   instead of 100. The scan now uses exactly the value that was validated.
+- A config file's `extends` inherited almost nothing: the built-in defaults were
+  applied to the config file before the base config was merged in, so they
+  overrode the base's thresholds, report settings, `include` and `exclude`
+  (only `rules` came through). The order is now defaults, then the extended
+  config, then the config file itself.
+- With `--duration`, pressing q or Ctrl+C in the terminal UI did nothing until
+  the duration was over. It now ends the scan right away; cleanup, the summary
+  and the requested reports run as usual.
+- The Markdown report inserted component names from the scanned page as they
+  were: a `|` in a `displayName` split the table row, and backticks, brackets,
+  emphasis markers and HTML were interpreted by Markdown viewers. Names and the
+  texts that contain them are now escaped, and code blocks use a fence longer
+  than any backtick run inside them.
 
 ## [1.4.0] - 2026-12-02
 

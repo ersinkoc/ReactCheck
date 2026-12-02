@@ -135,7 +135,8 @@ describe('CLI Configuration', () => {
             thresholds: { critical: 100 },
           });
         }
-        if (path === '/project/base.config.json') {
+        // joinPath() is mocked as a plain join: '/project/./base.config.json'
+        if (path.replace('/./', '/') === '/project/base.config.json') {
           return JSON.stringify({
             thresholds: { warning: 10, critical: 50 },
           });
@@ -146,11 +147,37 @@ describe('CLI Configuration', () => {
       const result = await loadConfig('/project/reactcheck.config.json');
       // Extended config values should be overridden by current config
       expect(result.config.thresholds.critical).toBe(100);
-      // Note: warning stays at default (20) because file config is already merged with defaults
-      // before extends processing. This is the current behavior.
-      expect(result.config.thresholds.warning).toBe(20);
+      // Values only set in the base config are inherited (defaults < base < current)
+      expect(result.config.thresholds.warning).toBe(10);
+      // Values set in neither file keep their defaults
+      expect(result.config.thresholds.fps).toBe(30);
       // Verify extends was processed (config came from file)
       expect(result.fromFile).toBe(true);
+    });
+
+    it('inherits include, exclude and report settings from the extended config', async () => {
+      vi.mocked(fs.exists).mockResolvedValue(true);
+      vi.mocked(fs.readTextFile).mockImplementation(async (path: string) => {
+        if (path === '/project/reactcheck.config.json') {
+          return JSON.stringify({ extends: './base.config.json', report: { formats: ['md'] } });
+        }
+        // joinPath() is mocked as a plain join: '/project/./base.config.json'
+        if (path.replace('/./', '/') === '/project/base.config.json') {
+          return JSON.stringify({
+            include: ['App*'],
+            exclude: ['Legacy*'],
+            report: { output: './base-reports', formats: ['json'] },
+          });
+        }
+        return '{}';
+      });
+
+      const result = await loadConfig('/project/reactcheck.config.json');
+      expect(result.config.include).toEqual(['App*']);
+      expect(result.config.exclude).toEqual(['Legacy*']);
+      expect(result.config.report.output).toBe('./base-reports');
+      expect(result.config.report.formats).toEqual(['md']);
+      expect(result.config.report.includeSourceCode).toBe(false);
     });
 
     it('should handle missing extends file gracefully', async () => {

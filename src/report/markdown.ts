@@ -7,6 +7,34 @@ import type { SessionReport, ComponentStats, FixSuggestion, RenderChainInfo } fr
 import { formatDuration, formatNumber, formatRenderTime, formatPercent } from '../utils/format.js';
 
 /**
+ * Escape text for Markdown. Component names come from the scanned page
+ * (`displayName`), so `|` must not split table cells and backticks, brackets,
+ * emphasis markers and HTML must be shown as text.
+ * @param value - Text
+ * @returns Escaped text on a single line
+ */
+function md(value: unknown): string {
+  return String(value)
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/[\\`*_[\]|]/g, '\\$&');
+}
+
+/**
+ * Wrap code in a fenced block whose fence is longer than any backtick run in it
+ * @param code - Code
+ * @param lang - Info string
+ * @returns Markdown lines
+ */
+function fenced(code: string, lang: string = ''): string[] {
+  const longest = Math.max(0, ...(code.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = '`'.repeat(Math.max(3, longest + 1));
+  return [fence + lang, code, fence];
+}
+
+/**
  * Generate a Markdown report
  * @param report - Session report data
  * @returns Markdown string
@@ -129,7 +157,7 @@ export function generateMarkdownReport(report: SessionReport): string {
     const unnecessaryPercent =
       comp.renders > 0 ? formatPercent(comp.unnecessary / comp.renders, { decimals: 0 }) : '0%';
     lines.push(
-      `| ${comp.name} | ${formatNumber(comp.renders)} | ${comp.unnecessary} (${unnecessaryPercent}) | ${formatRenderTime(comp.avgRenderTime)} | ${severityEmoji} ${comp.severity} |`
+      `| ${md(comp.name)} | ${formatNumber(comp.renders)} | ${comp.unnecessary} (${unnecessaryPercent}) | ${formatRenderTime(comp.avgRenderTime)} | ${severityEmoji} ${comp.severity} |`
     );
   }
 
@@ -157,7 +185,7 @@ function formatComponentSection(component: ComponentStats, suggestions: FixSugge
   const lines: string[] = [];
   const severityEmoji = getSeverityEmoji(component.severity);
 
-  lines.push(`### ${severityEmoji} ${component.name}`);
+  lines.push(`### ${severityEmoji} ${md(component.name)}`);
   lines.push('');
   lines.push(`- **Renders:** ${formatNumber(component.renders)} (expected: ~${component.expectedRenders})`);
   lines.push(`- **Unnecessary:** ${component.unnecessary} (${formatPercent(component.unnecessary / Math.max(1, component.renders))})`);
@@ -165,11 +193,11 @@ function formatComponentSection(component: ComponentStats, suggestions: FixSugge
   lines.push(`- **Max Render Time:** ${formatRenderTime(component.maxRenderTime)}`);
 
   if (component.parent) {
-    lines.push(`- **Parent:** ${component.parent}`);
+    lines.push(`- **Parent:** ${md(component.parent)}`);
   }
 
   if (component.chain.length > 1) {
-    lines.push(`- **Render Chain:** ${component.chain.join(' → ')}`);
+    lines.push(`- **Render Chain:** ${component.chain.map(md).join(' → ')}`);
   }
 
   // Component-specific suggestions
@@ -180,14 +208,13 @@ function formatComponentSection(component: ComponentStats, suggestions: FixSugge
     lines.push('');
     const suggestion = componentSuggestions[0];
     if (suggestion) {
-      lines.push(`> ${suggestion.fix}: ${suggestion.issue}`);
+      lines.push(`> ${suggestion.fix}: ${md(suggestion.issue)}`);
       lines.push('');
-      lines.push('```jsx');
-      lines.push(suggestion.codeAfter.split('\n').slice(0, 10).join('\n'));
+      const code = suggestion.codeAfter.split('\n').slice(0, 10);
       if (suggestion.codeAfter.split('\n').length > 10) {
-        lines.push('// ...');
+        code.push('// ...');
       }
-      lines.push('```');
+      lines.push(...fenced(code.join('\n'), 'jsx'));
     }
   }
 
@@ -203,15 +230,13 @@ function formatComponentSection(component: ComponentStats, suggestions: FixSugge
 function formatChainSection(chain: RenderChainInfo): string[] {
   const lines: string[] = [];
 
-  lines.push(`### Chain: ${chain.trigger}`);
+  lines.push(`### Chain: ${md(chain.trigger)}`);
   lines.push('');
-  lines.push('```');
-  lines.push(chain.chain.join(' → '));
-  lines.push('```');
+  lines.push(...fenced(chain.chain.join(' → ')));
   lines.push('');
   lines.push(`- **Depth:** ${chain.depth}`);
   lines.push(`- **Total Renders:** ${chain.totalRenders}`);
-  lines.push(`- **Root Cause:** ${chain.rootCause}`);
+  lines.push(`- **Root Cause:** ${md(chain.rootCause)}`);
   if (chain.isContextTriggered) {
     lines.push(`- **Context Triggered:** Yes`);
   }
@@ -229,26 +254,22 @@ function formatSuggestionSection(suggestion: FixSuggestion): string[] {
   const lines: string[] = [];
   const severityEmoji = getSeverityEmoji(suggestion.severity);
 
-  lines.push(`### ${severityEmoji} ${suggestion.componentName}: ${suggestion.fix}`);
+  lines.push(`### ${severityEmoji} ${md(suggestion.componentName)}: ${suggestion.fix}`);
   lines.push('');
-  lines.push(`**Issue:** ${suggestion.issue}`);
+  lines.push(`**Issue:** ${md(suggestion.issue)}`);
   lines.push('');
-  lines.push(`**Cause:** ${suggestion.cause}`);
+  lines.push(`**Cause:** ${md(suggestion.cause)}`);
   lines.push('');
   lines.push('**Before:**');
-  lines.push('```jsx');
-  lines.push(suggestion.codeBefore.split('\n').slice(0, 8).join('\n'));
-  lines.push('```');
+  lines.push(...fenced(suggestion.codeBefore.split('\n').slice(0, 8).join('\n'), 'jsx'));
   lines.push('');
   lines.push('**After:**');
-  lines.push('```jsx');
-  lines.push(suggestion.codeAfter.split('\n').slice(0, 8).join('\n'));
-  lines.push('```');
+  lines.push(...fenced(suggestion.codeAfter.split('\n').slice(0, 8).join('\n'), 'jsx'));
   lines.push('');
-  lines.push(`**Explanation:** ${suggestion.explanation}`);
+  lines.push(`**Explanation:** ${md(suggestion.explanation)}`);
   if (suggestion.impact) {
     lines.push('');
-    lines.push(`**Expected Impact:** ${suggestion.impact}`);
+    lines.push(`**Expected Impact:** ${md(suggestion.impact)}`);
   }
   lines.push('');
 

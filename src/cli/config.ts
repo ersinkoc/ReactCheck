@@ -66,16 +66,15 @@ export async function loadConfig(
   configPath?: string,
   cwd: string = process.cwd()
 ): Promise<LoadedConfig> {
-  // Start with defaults (deep copy)
-  let config: Required<ReactCheckConfig> = getDefaultConfig();
+  // The file's own values, before defaults are applied
+  let fileConfig: ReactCheckConfig | null = null;
   let loadedPath: string | null = null;
 
   // If explicit path provided, use it
   if (configPath) {
     if (await exists(configPath)) {
-      const fileConfig = await loadConfigFile(configPath);
+      fileConfig = await loadConfigFile(configPath);
       if (fileConfig) {
-        config = mergeConfig(config, fileConfig);
         loadedPath = configPath;
       }
     } else {
@@ -86,9 +85,8 @@ export async function loadConfig(
     for (const name of CONFIG_FILE_NAMES) {
       const foundPath = await findUp(name, cwd);
       if (foundPath) {
-        const fileConfig = await loadConfigFile(foundPath);
+        fileConfig = await loadConfigFile(foundPath);
         if (fileConfig) {
-          config = mergeConfig(config, fileConfig);
           loadedPath = foundPath;
           break;
         }
@@ -96,20 +94,24 @@ export async function loadConfig(
     }
   }
 
-  // Handle extends
-  if (config.extends && loadedPath) {
-    const baseDir = getDirName(loadedPath);
-    const extendsPath = joinPath(baseDir, config.extends);
+  // Precedence: defaults < extended (base) config < the config file itself.
+  // Defaults are applied once, so they never override values from the base config.
+  let config: Required<ReactCheckConfig> = getDefaultConfig();
+  if (fileConfig && loadedPath) {
+    if (fileConfig.extends) {
+      const baseDir = getDirName(loadedPath);
+      const extendsPath = joinPath(baseDir, fileConfig.extends);
 
-    if (await exists(extendsPath)) {
-      const baseConfig = await loadConfigFile(extendsPath);
-      if (baseConfig) {
-        // Base config first, then current config overrides
-        config = mergeConfig(mergeConfig(getDefaultConfig(), baseConfig), config);
+      if (await exists(extendsPath)) {
+        const baseConfig = await loadConfigFile(extendsPath);
+        if (baseConfig) {
+          config = mergeConfig(config, baseConfig);
+        }
+      } else {
+        logger.warn(`Extended config not found: ${fileConfig.extends}`);
       }
-    } else {
-      logger.warn(`Extended config not found: ${config.extends}`);
     }
+    config = mergeConfig(config, fileConfig);
   }
 
   return {

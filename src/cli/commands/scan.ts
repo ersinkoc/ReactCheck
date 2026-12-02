@@ -530,9 +530,14 @@ export async function runScanCommand(args: ParsedArgs): Promise<number> {
 
     // Wait based on mode
     if (mergedOptions.duration) {
-      // Wait for specified duration
+      // Wait for specified duration; in the TUI, q / Ctrl+C ends the scan early
       const durationMs = mergedOptions.duration * 1000;
-      await new Promise((resolve) => setTimeout(resolve, durationMs));
+      let durationTimer: ReturnType<typeof setTimeout> | undefined;
+      const elapsed = new Promise<void>((resolve) => {
+        durationTimer = setTimeout(resolve, durationMs);
+      });
+      await (session.tui ? Promise.race([elapsed, waitForQuit(session)]) : elapsed);
+      clearTimeout(durationTimer);
       session.active = false;
     } else if (session.tui) {
       // Wait for TUI quit event
