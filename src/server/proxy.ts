@@ -102,6 +102,9 @@ export class ProxyServer extends EventEmitter<ProxyServerEvents> {
   /** Injection script (loaded from the bundled browser script on start() when not provided) */
   private injectionScript: string | null;
 
+  /** Bumped by stop(), so a start() still pending at that point is abandoned */
+  private generation = 0;
+
   /**
    * Create a new proxy server
    * @param options - Proxy options
@@ -275,14 +278,30 @@ export class ProxyServer extends EventEmitter<ProxyServerEvents> {
    * Start the proxy server
    */
   async start(): Promise<void> {
+    const generation = this.generation;
     if (this.injectionScript === null) {
       this.injectionScript = await loadInjectionScript(this.options.wsPort);
     }
+    // stop() ran while the script was loading: do not start listening after it
+    if (generation !== this.generation) {
+      throw new Error('Proxy server was stopped while starting');
+    }
 
     return new Promise((resolve, reject) => {
-      this.server.once('error', reject);
+      // stop() before the server is listening cancels the listen: settle start()
+      const onClose = (): void => {
+        this.server.removeListener('error', onError);
+        reject(new Error('Proxy server was stopped while starting'));
+      };
+      const onError = (error: Error): void => {
+        this.server.removeListener('close', onClose);
+        reject(error);
+      };
+      this.server.once('error', onError);
+      this.server.once('close', onClose);
       this.server.listen(this.options.port, () => {
-        this.server.removeListener('error', reject);
+        this.server.removeListener('error', onError);
+        this.server.removeListener('close', onClose);
         // Resolve the real port when listening on port 0 (ephemeral)
         const address = this.server.address();
         if (address && typeof address === 'object') {
@@ -300,6 +319,7 @@ export class ProxyServer extends EventEmitter<ProxyServerEvents> {
    * Stop the proxy server
    */
   stop(): Promise<void> {
+    this.generation++;
     return new Promise((resolve) => {
       this.server.close(() => {
         this.emit('close', undefined);

@@ -405,9 +405,20 @@ export class WebSocketServer extends EventEmitter<WebSocketServerEvents> {
    */
   start(): Promise<void> {
     return new Promise((resolve, reject) => {
-      this.server.once('error', reject);
+      // stop() before the server is listening cancels the listen: settle start()
+      const onClose = (): void => {
+        this.server.removeListener('error', onError);
+        reject(new Error('WebSocket server was stopped while starting'));
+      };
+      const onError = (error: Error): void => {
+        this.server.removeListener('close', onClose);
+        reject(error);
+      };
+      this.server.once('error', onError);
+      this.server.once('close', onClose);
       this.server.listen(this.port, () => {
-        this.server.removeListener('error', reject);
+        this.server.removeListener('error', onError);
+        this.server.removeListener('close', onClose);
         // Resolve the real port when listening on port 0 (ephemeral)
         const address = this.server.address();
         if (address && typeof address === 'object') {

@@ -112,6 +112,9 @@ export class BrowserLauncher extends EventEmitter<BrowserEvents> {
   /** Injection script */
   private injectionScript: string | null = null;
 
+  /** Bumped by close(), so a launch() still pending at that point is abandoned */
+  private generation = 0;
+
   /**
    * Create a new browser launcher
    * @param options - Launch options
@@ -142,6 +145,7 @@ export class BrowserLauncher extends EventEmitter<BrowserEvents> {
    * Launch the browser
    */
   async launch(): Promise<void> {
+    const generation = this.generation;
     try {
       // Puppeteer is an optional peer: resolve it next to the package or from
       // the directory the CLI installs it into
@@ -163,7 +167,7 @@ export class BrowserLauncher extends EventEmitter<BrowserEvents> {
       ];
 
       // Launch browser
-      this.browser = await puppeteer.launch({
+      const browser = await puppeteer.launch({
         headless: this.options.headless,
         args,
         slowMo: this.options.slowMo,
@@ -172,6 +176,13 @@ export class BrowserLauncher extends EventEmitter<BrowserEvents> {
           height: this.options.height,
         },
       });
+      // close() ran while Chromium was starting and found nothing to close:
+      // close this browser instead of keeping it open behind the caller's back
+      if (generation !== this.generation) {
+        await browser.close();
+        throw new Error('Browser was closed while launching');
+      }
+      this.browser = browser;
 
       // Get first page or create new one
       const pages = await this.browser.pages();
@@ -338,6 +349,7 @@ export class BrowserLauncher extends EventEmitter<BrowserEvents> {
    * Close the browser
    */
   async close(): Promise<void> {
+    this.generation++;
     if (this.browser) {
       await this.browser.close();
       this.browser = null;

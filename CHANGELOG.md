@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `BrowserLauncher.close()` called while `launch()` was still starting
+  Chromium did nothing, so the browser `launch()` then received stayed open and
+  `isOpen()` reported `true`. That browser is now closed and `launch()` rejects
+  with "Browser was closed while launching".
+- `ProxyServer.stop()` called while `start()` was loading the injection script
+  did not stop it: `start()` began listening afterwards and the port stayed
+  open. `start()` now rejects instead.
+- `ProxyServer.start()` and `WebSocketServer.start()` never settled when
+  `stop()` closed the server before it was listening; they now reject.
+
 ## [1.4.2] - 2026-12-02
 
 ### Documentation
