@@ -427,4 +427,64 @@ describe('EventEmitter', () => {
       expect(() => emitter.emit('error', new Error('test'))).toThrow('once error handler failed');
     });
   });
+
+  // Errors from user callbacks (oxog-standard): a listener error was dropped
+  // when nobody listened to 'error', an error thrown by the 'error' listener
+  // escaped from the emit that routed it, and a rejected promise was unhandled
+  describe('listener errors that no error listener can take', () => {
+    it('are logged with console.error when there is no error listener', () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const error = new Error('listener failed');
+      emitter.on('data', () => {
+        throw error;
+      });
+
+      expect(() => emitter.emit('data', 'test')).not.toThrow();
+      expect(consoleError).toHaveBeenCalledWith('[ReactCheck] Error in "data" listener:', error);
+      consoleError.mockRestore();
+    });
+
+    it('log an error thrown by the error listener instead of throwing from emit()', () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const handlerError = new Error('error handler failed');
+      const next = vi.fn();
+      emitter.on('error', () => {
+        throw handlerError;
+      });
+      emitter.on('data', () => {
+        throw new Error('listener failed');
+      });
+      emitter.on('data', next);
+
+      expect(() => emitter.emit('data', 'test')).not.toThrow();
+      expect(next).toHaveBeenCalledWith('test');
+      expect(consoleError).toHaveBeenCalledWith(
+        '[ReactCheck] Error in "error" listener:',
+        handlerError
+      );
+      consoleError.mockRestore();
+    });
+
+    it('route a rejected promise returned by a listener like a thrown error', async () => {
+      const errorListener = vi.fn();
+      const unhandled: unknown[] = [];
+      const onUnhandled = (reason: unknown) => unhandled.push(reason);
+      process.on('unhandledRejection', onUnhandled);
+      try {
+        const error = new Error('async listener failed');
+        emitter.on('error', errorListener);
+        emitter.on('data', async () => {
+          throw error;
+        });
+
+        emitter.emit('data', 'test');
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(errorListener).toHaveBeenCalledWith(error);
+        expect(unhandled).toEqual([]);
+      } finally {
+        process.off('unhandledRejection', onUnhandled);
+      }
+    });
+  });
 });

@@ -142,17 +142,7 @@ export class EventEmitter<T extends object = EventMap> {
     const eventListeners = this._listeners.get(event);
     if (eventListeners) {
       for (const listener of eventListeners) {
-        try {
-          listener(data);
-          called = true;
-        } catch (error) {
-          // Emit error event if this isn't already an error event
-          if (event !== 'error') {
-            this.emit('error' as K, error as T[K]);
-          } else {
-            throw error;
-          }
-        }
+        if (this.callListener(event, listener, data)) called = true;
       }
     }
 
@@ -163,20 +153,51 @@ export class EventEmitter<T extends object = EventMap> {
       this._onceListeners.delete(event);
 
       for (const listener of listenersToCall) {
-        try {
-          listener(data);
-          called = true;
-        } catch (error) {
-          if (event !== 'error') {
-            this.emit('error' as K, error as T[K]);
-          } else {
-            throw error;
-          }
-        }
+        if (this.callListener(event, listener, data)) called = true;
       }
     }
 
     return called;
+  }
+
+  /**
+   * Call one listener. A listener of an 'error' emit that throws rethrows to
+   * the emit() caller. Any other listener error (a throw or a rejected
+   * promise) goes to the 'error' listeners, or to console.error when there
+   * are none or when they throw themselves. Returns false when it threw.
+   */
+  private callListener<K extends keyof T>(
+    event: K,
+    listener: EventListener<unknown>,
+    data: T[K]
+  ): boolean {
+    let result: unknown;
+    try {
+      result = listener(data);
+    } catch (error) {
+      if (event === 'error') throw error;
+      this.reportListenerError(event, error);
+      return false;
+    }
+    if (typeof (result as PromiseLike<unknown> | null | undefined)?.then === 'function') {
+      (result as PromiseLike<unknown>).then(undefined, (error: unknown) => {
+        this.reportListenerError(event, error);
+      });
+    }
+    return true;
+  }
+
+  private reportListenerError<K extends keyof T>(event: K, error: unknown): void {
+    if (event !== 'error' && this.listenerCount('error' as K) > 0) {
+      try {
+        this.emit('error' as K, error as T[K]);
+        return;
+      } catch (handlerError) {
+        console.error('[ReactCheck] Error in "error" listener:', handlerError);
+        return;
+      }
+    }
+    console.error(`[ReactCheck] Error in "${String(event)}" listener:`, error);
   }
 
   /**

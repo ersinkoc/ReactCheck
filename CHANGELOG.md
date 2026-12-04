@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Event listeners (`Scanner`, `StatsCollector`, `ChainAnalyzer`, `FixSuggester`,
+  `BrowserLauncher`, the servers): an error thrown by a listener was silently lost
+  when nothing listened to `'error'`, and an error thrown by the `'error'` listener
+  itself escaped from the emitting code and was then lost as well. Both are now logged
+  with `console.error` (`[ReactCheck] Error in "render" listener:`). A promise
+  returned by a listener that rejects is handled like a thrown error instead of
+  becoming an unhandled rejection. Calling `emit('error', ...)` yourself still throws
+  the error of a throwing `'error'` listener.
+
 ## [1.4.5] - 2026-12-04
 
 ### Fixed

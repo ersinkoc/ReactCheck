@@ -398,6 +398,11 @@ const data = scanner.export(); // { stats, suggestions, config }
 There is no `getReport()`: `quickScan()` returns a full `SessionReport`, or build one from
 `export()` for the report generators.
 
+An error thrown by an event listener (or a promise it returns that rejects) does not stop
+the scanner or the other listeners: it is emitted as an `'error'` event, or logged with
+`console.error` (`[ReactCheck] ...`) when there is no `'error'` listener or the `'error'`
+listener throws itself. This applies to every class with `on()`.
+
 #### `ChainAnalyzer`
 
 Analyzes render chains and cascade effects.
