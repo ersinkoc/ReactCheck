@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.4] - 2026-12-04
+
 ### Fixed
 
 - `formatDuration()` rounded the seconds after splitting off the minutes, so
