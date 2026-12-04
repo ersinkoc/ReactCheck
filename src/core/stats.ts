@@ -38,6 +38,20 @@ const DEFAULT_THRESHOLDS: ThresholdOptions = {
 };
 
 /**
+ * Thresholds without their `undefined` entries, so a threshold passed as
+ * `undefined` keeps its current (or default) value instead of disabling it.
+ */
+function definedThresholds(thresholds: Partial<ThresholdOptions>): Partial<ThresholdOptions> {
+  const result: Partial<ThresholdOptions> = {};
+  for (const [key, value] of Object.entries(thresholds)) {
+    if (value !== undefined) {
+      result[key as keyof ThresholdOptions] = value;
+    }
+  }
+  return result;
+}
+
+/**
  * Statistics collector that aggregates render data into meaningful stats
  */
 export class StatsCollector extends EventEmitter<StatsEvents> {
@@ -65,7 +79,7 @@ export class StatsCollector extends EventEmitter<StatsEvents> {
    */
   constructor(thresholds: Partial<ThresholdOptions> = {}) {
     super();
-    this.thresholds = { ...DEFAULT_THRESHOLDS, ...thresholds };
+    this.thresholds = { ...DEFAULT_THRESHOLDS, ...definedThresholds(thresholds) };
     this.sessionStart = Date.now();
   }
 
@@ -324,7 +338,7 @@ export class StatsCollector extends EventEmitter<StatsEvents> {
    * @param thresholds - New thresholds
    */
   setThresholds(thresholds: Partial<ThresholdOptions>): void {
-    this.thresholds = { ...this.thresholds, ...thresholds };
+    this.thresholds = { ...this.thresholds, ...definedThresholds(thresholds) };
 
     // Re-evaluate all severities
     for (const stats of this.components.values()) {

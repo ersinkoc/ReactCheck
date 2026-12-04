@@ -14,6 +14,9 @@ export type EventListener<T = unknown> = (data: T) => void;
  */
 export type EventMap = { [key: string]: unknown };
 
+/** The longest delay setTimeout honours (about 24.8 days). */
+const MAX_TIMER_DELAY_MS = 2147483647;
+
 /**
  * A lightweight, typed EventEmitter implementation
  * @typeParam T - Event map defining event names and their data types
@@ -296,11 +299,23 @@ export class EventEmitter<T extends object = EventMap> {
 
       this.once(event, listener);
 
-      if (timeout !== undefined && timeout > 0) {
-        timeoutId = setTimeout(() => {
-          this.off(event, listener);
-          reject(new Error(`Timeout waiting for event "${String(event)}"`));
-        }, timeout);
+      // Infinity means no timeout. setTimeout runs longer delays after 1 ms, so
+      // they are waited out in steps of at most MAX_TIMER_DELAY_MS.
+      if (timeout !== undefined && timeout > 0 && timeout !== Infinity) {
+        const arm = (remaining: number): void => {
+          timeoutId = setTimeout(
+            () => {
+              if (remaining > MAX_TIMER_DELAY_MS) {
+                arm(remaining - MAX_TIMER_DELAY_MS);
+                return;
+              }
+              this.off(event, listener);
+              reject(new Error(`Timeout waiting for event "${String(event)}"`));
+            },
+            Math.min(remaining, MAX_TIMER_DELAY_MS)
+          );
+        };
+        arm(timeout);
       }
     });
   }

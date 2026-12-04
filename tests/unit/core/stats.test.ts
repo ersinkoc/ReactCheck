@@ -4,7 +4,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { StatsCollector } from '../../../src/core/stats.js';
-import type { RenderInfo } from '../../../src/types.js';
+import type { RenderInfo, ThresholdOptions } from '../../../src/types.js';
 
 describe('StatsCollector', () => {
   let collector: StatsCollector;
@@ -36,6 +36,24 @@ describe('StatsCollector', () => {
       const thresholds = custom.getThresholds();
       expect(thresholds.critical).toBe(100);
       expect(thresholds.warning).toBe(50);
+    });
+
+    it('keeps the defaults for thresholds passed as undefined', () => {
+      // What JavaScript callers and projects without exactOptionalPropertyTypes can pass
+      const loose = (thresholds: Record<string, number | undefined>) =>
+        thresholds as unknown as Partial<ThresholdOptions>;
+      const custom = new StatsCollector(
+        loose({ critical: undefined, warning: undefined, fps: undefined })
+      );
+      expect(custom.getThresholds()).toEqual({ critical: 50, warning: 20, fps: 30 });
+
+      for (let i = 0; i < 50; i++) {
+        custom.addRender(createRender({ renderCount: i + 1 }));
+      }
+      expect(custom.getComponentStats('TestComponent')?.severity).toBe('critical');
+
+      custom.setThresholds(loose({ critical: undefined, warning: 40 }));
+      expect(custom.getThresholds()).toEqual({ critical: 50, warning: 40, fps: 30 });
     });
   });
 

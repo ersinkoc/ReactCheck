@@ -367,6 +367,31 @@ describe('EventEmitter', () => {
       const result = await promise;
       expect(result).toBe('no timeout');
     });
+
+    it('treats an Infinity timeout as no timeout and honours timeouts above 2^31-1 ms', async () => {
+      vi.useFakeTimers();
+      try {
+        const spy = vi.spyOn(globalThis, 'setTimeout');
+        const forever = emitter.waitFor('data', Infinity);
+        let longState = 'pending';
+        const long = emitter
+          .waitFor('info', 2 ** 31 + 5)
+          .catch((error: Error) => (longState = error.message));
+
+        await vi.advanceTimersByTimeAsync(2 ** 31 - 1);
+        expect(longState).toBe('pending');
+        await vi.advanceTimersByTimeAsync(6);
+        await long;
+        expect(longState).toBe('Timeout waiting for event "info"');
+        expect(spy.mock.calls.every(([, delay]) => (delay as number) <= 2147483647)).toBe(true);
+
+        emitter.emit('data', 'late');
+        await expect(forever).resolves.toBe('late');
+        spy.mockRestore();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   describe('typed events', () => {

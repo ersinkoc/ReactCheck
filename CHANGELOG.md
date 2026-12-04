@@ -13,6 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   durations that round up to the next unit were shown as `1m 60s` (119.5 s),
   `59m 60s`, `60.0s` (59.96 s) or `1000ms` (999.6 ms) in the report Duration
   line, the CLI summary and the TUI. They now read `2m`, `1h`, `1m` and `1.0s`.
+- A threshold passed as `undefined` to `new Scanner({ thresholds })`,
+  `new StatsCollector()` or `setThresholds()` (for example a wrapper forwarding its
+  own optional setting) replaced the default, so no component ever became
+  `critical` and FPS drops were never reported. Such entries now keep the default
+  (or, for `setThresholds()`, the current value).
+- `waitFor(event, Infinity)` rejected with a timeout after about 1 ms, as did any
+  timeout above 2^31-1 ms, because `setTimeout` cannot hold such delays. An
+  `Infinity` timeout now means no timeout, and longer finite timeouts are waited
+  out in full.
 
 ## [1.4.3] - 2026-12-03
 
