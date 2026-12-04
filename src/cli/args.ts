@@ -212,7 +212,8 @@ export function parseArgs(argv: string[]): ParsedArgs {
   };
 
   const setFlag = (name: string, value: string | boolean, original: string): void => {
-    if (!(name in FLAG_DEFINITIONS)) {
+    // Own keys only: `--toString` / `--constructor` are not flags
+    if (!Object.hasOwn(FLAG_DEFINITIONS, name)) {
       unknown.push(original);
       return;
     }

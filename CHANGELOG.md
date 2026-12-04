@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The CLI accepted flags named after `Object.prototype` members (`--toString`,
+  `--constructor`, `--__proto__`, `--hasOwnProperty`) as known options, so
+  `validateArgs()` did not report them as `Unknown option`. Only the documented flags
+  are accepted now.
+
 ## [1.4.4] - 2026-12-04
 
 ### Fixed

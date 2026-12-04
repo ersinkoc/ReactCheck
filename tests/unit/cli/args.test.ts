@@ -653,4 +653,15 @@ describe('CLI Argument Parser', () => {
       expect(help).not.toContain('--watch');
     });
   });
+
+  // F16: Object.prototype member names were accepted as known flags
+  describe('flag names inherited from Object.prototype', () => {
+    it.each(['--toString', '--constructor', '--__proto__', '--hasOwnProperty=1'])(
+      'reports %s as an unknown option',
+      (flag) => {
+        const args = parseArgs(['scan', 'http://localhost:3000', flag]);
+        expect(validateArgs(args)).toContain(`Unknown option: ${flag}`);
+      }
+    );
+  });
 });
