@@ -143,6 +143,16 @@ describe('formatDuration', () => {
     expect(formatDuration(129600000)).toBe('1d 12h');
   });
 
+  it('carries rounding into the next unit instead of printing 60s or 1000ms', () => {
+    expect(formatDuration(119500)).toBe('2m');
+    expect(formatDuration(119499)).toBe('1m 59s');
+    expect(formatDuration(3599600)).toBe('1h');
+    expect(formatDuration(59960)).toBe('1m');
+    expect(formatDuration(59940)).toBe('59.9s');
+    expect(formatDuration(999.6)).toBe('1.0s');
+    expect(formatDuration(59500, { decimals: 0 })).toBe('1m');
+  });
+
   it('should handle negative values', () => {
     expect(formatDuration(-1000)).toBe('-1.0s');
   });

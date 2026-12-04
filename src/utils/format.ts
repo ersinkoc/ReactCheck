@@ -54,18 +54,21 @@ export function formatDuration(
     return short ? '<1ms' : 'less than 1ms';
   }
 
-  if (ms < 1000) {
+  // Compare the rounded values, so 999.6ms and 59.96s carry into the next unit
+  if (Math.round(ms) < 1000) {
     return `${Math.round(ms)}ms`;
   }
 
   const seconds = ms / 1000;
 
-  if (seconds < 60) {
+  if (Number(seconds.toFixed(decimals)) < 60) {
     return `${seconds.toFixed(decimals)}s`;
   }
 
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = Math.round(seconds % 60);
+  // Round once, then split, so 119.5s is "2m" and not "1m 60s"
+  const totalSeconds = Math.round(seconds);
+  const minutes = Math.floor(totalSeconds / 60);
+  const remainingSeconds = totalSeconds % 60;
 
   if (minutes < 60) {
     if (remainingSeconds === 0) {
